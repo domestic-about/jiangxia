@@ -10,6 +10,7 @@ import LoadingState from '@/components/lqg/LoadingState.vue'
 import { useUserStore } from '@/store/user'
 import { normalizeIdentity } from '@/types/identity'
 import { emptyReview, reviewBody, selfInputOf } from './people-review'
+import StaffGrantPanel from '@/components/biz/StaffGrantPanel.vue'
 
 definePage({ style: { navigationBarTitleText: '人员与组别审核', enablePullDownRefresh: true } })
 const store = useUserStore()
@@ -98,11 +99,12 @@ onPullDownRefresh(async () => { if (!saving.value) await load(); uni.stopPullDow
     <ErrorState v-else-if="failed" :text="errorText" @retry="load" />
     <EmptyState v-else-if="!allowed" state="empty" text="仅内部人员可审核，请使用内部人员账号" />
     <template v-else>
+      <StaffGrantPanel @granted="load" />
       <view class="lqg-filter">
         <text v-for="tab in tabs" :key="tab.value" class="lqg-filter__chip" :class="status === tab.value ? 'people__on' : ''" @click="pickStatus(tab.value)">{{ tab.label }}</text>
       </view>
-      <view class="people__note">内部人员均可审核外部用户申请的单位与组别；微信体验成员资格请由微信公众平台管理员处理。</view>
-      <EmptyState v-if="!rows.length" state="empty" text="没有符合条件的人员" />
+      <view class="people__note">待核验显示外部人员在「我的 → 单位与组别」提交的申请。微信体验版的「申请体验」由微信公众平台管理员处理。</view>
+      <EmptyState v-if="!rows.length" state="empty" :text="status === 'pending' ? '暂无待核验的单位与组别申请' : '没有符合条件的人员'" />
       <view v-for="row in rows" :key="String(row.userId)" class="lqg-card people__card">
         <view class="people__name">{{ row.name || '未填写姓名' }} <text class="people__status">{{ statusText(row.bindStatus) }}</text></view>
         <text class="people__line">{{ row.phone || '—' }}</text>

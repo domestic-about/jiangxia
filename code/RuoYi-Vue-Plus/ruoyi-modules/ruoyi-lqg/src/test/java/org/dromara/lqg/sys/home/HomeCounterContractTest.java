@@ -162,8 +162,12 @@ class HomeCounterContractTest {
             });
         org.dromara.lqg.embed.mapper.EmbedMapper embedMapper =
             proxy(org.dromara.lqg.embed.mapper.EmbedMapper.class, (method, args) -> 0L);
-        org.dromara.lqg.auth.mapper.ExtProfileMapper extProfileMapper =
-            proxy(org.dromara.lqg.auth.mapper.ExtProfileMapper.class, (method, args) -> 0L);
+        var externalUsers = new org.dromara.lqg.auth.group.service.ExtUserQueryService(null) {
+            @Override
+            public long countPending() {
+                return 0;
+            }
+        };
         DocFileMapper docFileMapper = proxy(DocFileMapper.class, (method, args) -> 0L);
         org.dromara.lqg.cryo.remind.service.CryoOverdueService cryo =
             new org.dromara.lqg.cryo.remind.service.CryoOverdueService(null, null, null, null) {
@@ -172,7 +176,7 @@ class HomeCounterContractTest {
                     return 0L;
                 }
             };
-        return new HomeCounterService(sampleMapper, embedMapper, extProfileMapper, docFileMapper, cryo);
+        return new HomeCounterService(sampleMapper, embedMapper, externalUsers, docFileMapper, cryo);
     }
 
     @SuppressWarnings("unchecked")

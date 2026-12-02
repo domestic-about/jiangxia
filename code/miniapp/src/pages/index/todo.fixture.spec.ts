@@ -33,7 +33,7 @@ describe('首页「待处理」（fixture 驱动）', () => {
     })
   })
 
-  describe('todoItems / todoAllClear：固定三项、0 弱化不隐藏、全 0 一行', () => {
+  describe('todoItems / todoAllClear：固定四项、0 弱化不隐藏、全 0 一行', () => {
     it('fixture 的 itemCases 一组不落', () => {
       expect(itemCases.length).toBeGreaterThan(0)
     })
@@ -44,14 +44,14 @@ describe('首页「待处理」（fixture 驱动）', () => {
         expect(items.map(i => i.count)).toEqual(c.expect.counts)
         expect(items.map(i => i.muted)).toEqual(c.expect.muted)
         expect(todoAllClear(c.todo)).toBe(c.expect.allClear)
-        // 三项的顺序与文案不随数字变
+        // 四项的顺序与文案不随数字变
         expect(items.map(i => i.label)).toEqual(fixture.labels)
       })
     })
   })
 
   describe('点击去向与空态文案', () => {
-    it('三项各去哪', () => {
+    it('四项各去哪', () => {
       expect(TODO_TARGET).toEqual(fixture.targets)
       expect(todoItems({}).map(i => i.target)).toEqual(TODO_KEYS.map(k => (fixture.targets as Record<string, string>)[k]))
     })

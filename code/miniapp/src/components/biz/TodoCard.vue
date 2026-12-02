@@ -5,14 +5,14 @@ import { TODO_EMPTY_TEXT } from '@/pages/index/todo'
 
 // 首页「待处理」块（内部人员；甲方 2026-09-24 第 17 行）。
 //
-// 哑组件：三项的数、弱化、去向都由 `pages/index/todo.ts` 的纯函数算好传进来，本组件只渲染：
+// 哑组件：四项的数、弱化、去向都由 `pages/index/todo.ts` 的纯函数算好传进来，本组件只渲染：
 // - loading：一行骨架（首次取数时；之后再显示页面时保留上一次的数，不闪）
 // - error：一行「待处理没能加载，点一下重试」—— 失败只影响这一块，下面的填写入口照常
-// - ready：三项一行一项（标签 · 数 · 右箭头），数为 0 的弱化但不隐藏；三项全 0 → 一行「暂无待处理」
+// - ready：四项一行一项（标签 · 数 · 右箭头），数为 0 的弱化但不隐藏；四项全 0 → 一行「暂无待处理」
 defineProps<{
   state: 'loading' | 'error' | 'ready'
   items: TodoItem[]
-  /** 三项都是 0 */
+  /** 四项都是 0 */
   allClear: boolean
 }>()
 

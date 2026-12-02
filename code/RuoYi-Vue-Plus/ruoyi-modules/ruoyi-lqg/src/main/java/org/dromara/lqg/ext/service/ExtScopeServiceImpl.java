@@ -37,7 +37,7 @@ import java.util.stream.Collectors;
  *   visibleSampleIds(userId)
  *     = 本人 submitter_id 的样本
  *     ∪ （本人 bind_status='verified' 时）同 group_id 且 bind_status='verified' 的其他外部用户提交的样本
- *   只含 del_flag='0' 的样本；不按来源单位名称匹配，只按提交人。
+ *   只含未删除、由外部提交的样本；不按来源单位名称匹配。
  * </pre>
  * 三个最容易做反的点：<b>同单位不同组不互看</b>（seed 的 extC 是病灶）、
  * <b>同组但未核验不互看</b>（seed 的 extE 是病灶，且两个方向都要挡住）、
@@ -92,6 +92,8 @@ public class ExtScopeServiceImpl implements ExtScopeService {
 
             List<Sample> samples = sampleMapper.selectList(new LambdaQueryWrapper<Sample>()
                 .select(Sample::getId)
+                // 人员身份会变化，内部登记始终不能经历史外部档案的同组关系分享。
+                .eq(Sample::getSubmitSource, "external")
                 .in(Sample::getSubmitterId, submitters));
             return samples.stream()
                 .map(Sample::getId)

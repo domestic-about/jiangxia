@@ -91,7 +91,7 @@ public final class LqgExcel {
 
     static WriteCellStyle contentStyle() {
         WriteCellStyle style = bordered();
-        style.setHorizontalAlignment(HorizontalAlignment.LEFT);
+        style.setHorizontalAlignment(HorizontalAlignment.CENTER);
         style.setWriteFont(font((short) 10, false));
         return style;
     }

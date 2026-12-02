@@ -50,7 +50,7 @@ export interface PendingEmbedRow {
   updateTime?: string | null
 }
 
-/** `GET /lqg/home/todo` 的返回（只列本端读的三个；其余键原样留着不读） */
+/** `GET /lqg/home/todo` 的返回（只列本端读取的待办项） */
 export interface HomeTodo {
   pendingSamples?: number | null
   pendingEmbeds?: number | null

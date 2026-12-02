@@ -177,7 +177,7 @@ function logout() {
             v-if="reviewAllowed"
             icon="unit"
             title="人员与组别审核"
-            :desc="pendingPeople ? `待核验 ${pendingPeople} 人` : '查看外部用户的单位与组别申请'"
+            :desc="pendingPeople ? `待核验 ${pendingPeople} 人` : '审核单位与组别 · 按手机号授权同事'"
             @click="goPage(ME_TARGET.peopleReview)"
           />
           <MeRow

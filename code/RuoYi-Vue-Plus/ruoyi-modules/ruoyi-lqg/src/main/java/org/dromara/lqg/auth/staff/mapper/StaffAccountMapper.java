@@ -2,6 +2,7 @@ package org.dromara.lqg.auth.staff.mapper;
 
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 import org.dromara.common.mybatis.core.mapper.BaseMapperPlus;
 import org.dromara.lqg.auth.staff.domain.vo.StaffMemberVo;
 import org.dromara.lqg.auth.staff.domain.vo.StaffOptionVo;
@@ -14,7 +15,7 @@ import java.util.List;
  * 内部人员授权页的读侧 SQL。
  *
  * <p>写侧一律走 {@code ruoyi-system} 自己的 mapper（{@code SysUserMapper} / {@code SysUserRoleMapper}）：
- * 本类的 SQL 全部是 SELECT，只补上游没有的「带角色键的人员列表」这一个形状。
+ * 本类补充带角色键的人员列表，以及小程序仅升级外部角色的条件更新。
  *
  * <p>★ 这些 SQL 都在 {@code DataPermissionHelper.ignore} 里跑（见 {@code StaffGrantService}）：
  * {@code sys_user} 带 {@code @DataPermission}，而调用它们的场景里有「还没登录 / 非管理员上下文」
@@ -79,5 +80,28 @@ public interface StaffAccountMapper extends BaseMapperPlus<SysUser, StaffMemberV
         </script>
         """)
     List<StaffOptionVo> selectNamesByIds(@Param("ids") Collection<Long> ids);
+
+    /** 仅升级外部角色行；账号归属或角色已变化时让调用方重新查询。 */
+    @Update("""
+        UPDATE sys_user_role AS target_role
+           SET role_id = #{internalRole}
+         WHERE target_role.user_id = #{userId}
+           AND target_role.role_id = #{externalRole}
+           AND EXISTS (
+               SELECT 1 FROM sys_user u WHERE u.user_id = target_role.user_id
+                AND u.phonenumber = #{phone} AND u.status = '0' AND u.del_flag = '0'
+                AND COALESCE(BTRIM(u.password), '') = ''
+           )
+           AND EXISTS (
+               SELECT 1 FROM t_lqg_wx_bind b WHERE b.user_id = target_role.user_id
+                AND b.phone = #{phone} AND b.del_flag = '0'
+           )
+           AND NOT EXISTS (
+               SELECT 1 FROM sys_user_role other
+                WHERE other.user_id = target_role.user_id AND other.role_id <> #{externalRole}
+           )
+        """)
+    int promoteExternal(@Param("userId") Long userId, @Param("phone") String phone,
+                        @Param("externalRole") long externalRole, @Param("internalRole") long internalRole);
 
 }

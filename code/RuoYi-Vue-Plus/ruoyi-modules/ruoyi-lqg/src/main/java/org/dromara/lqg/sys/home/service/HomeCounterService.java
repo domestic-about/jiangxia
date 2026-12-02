@@ -4,9 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.mybatis.helper.DataPermissionHelper;
-import org.dromara.lqg.auth.domain.ExtProfile;
-import org.dromara.lqg.auth.group.guard.ExtBindStateMachine;
-import org.dromara.lqg.auth.mapper.ExtProfileMapper;
+import org.dromara.lqg.auth.group.service.ExtUserQueryService;
 import org.dromara.lqg.cryo.remind.service.CryoOverdueService;
 import org.dromara.lqg.doc.render.domain.DocFile;
 import org.dromara.lqg.doc.render.mapper.DocFileMapper;
@@ -62,7 +60,7 @@ import java.util.List;
  *   </tr>
  *   <tr>
  *     <td>{@code pendingExtUsers}</td>
- *     <td>{@link ExtProfileMapper} + {@link ExtBindStateMachine#PENDING}</td>
+ *     <td>{@link ExtUserQueryService#countPending()}</td>
  *     <td>★ <b>只数 {@code pending}，不数 {@code unbound}</b>：{@code unbound} 是「还没提交单位」，
  *         不是「等人核验」（把 unbound 也算进去正是 accept 的 counterfeit）</td>
  *   </tr>
@@ -98,7 +96,7 @@ public class HomeCounterService {
 
     private final SampleMapper sampleMapper;
     private final EmbedMapper embedMapper;
-    private final ExtProfileMapper extProfileMapper;
+    private final ExtUserQueryService extUserQueryService;
     private final DocFileMapper docFileMapper;
     private final CryoOverdueService cryoOverdueService;
 
@@ -176,8 +174,7 @@ public class HomeCounterService {
      * 也不数 {@code rejected}（已驳回，等人重提）。
      */
     public Long pendingExtUsers() {
-        return extProfileMapper.selectCount(new LambdaQueryWrapper<ExtProfile>()
-            .eq(ExtProfile::getBindStatus, ExtBindStateMachine.PENDING));
+        return extUserQueryService.countPending();
     }
 
     /**

@@ -1,6 +1,7 @@
 package org.dromara.lqg.sys.export;
 
 import org.apache.poi.ss.usermodel.BorderStyle;
+import org.apache.poi.ss.usermodel.HorizontalAlignment;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Row;
@@ -57,6 +58,10 @@ class LqgExcelTest {
             assertEquals(LqgExcel.FONT, wb.getFontAt(head.getCellStyle().getFontIndex()).getFontName());
             assertEquals(LqgExcel.FONT, wb.getFontAt(body.getCellStyle().getFontIndex()).getFontName());
             assertTrue(wb.getFontAt(head.getCellStyle().getFontIndex()).getBold(), "表头应加粗");
+            for (int column : new int[]{0, 4, 10}) {
+                assertEquals(HorizontalAlignment.CENTER, sheet.getRow(0).getCell(column).getCellStyle().getAlignment());
+                assertEquals(HorizontalAlignment.CENTER, sheet.getRow(1).getCell(column).getCellStyle().getAlignment());
+            }
             assertEquals(BorderStyle.THIN, head.getCellStyle().getBorderBottom());
             assertEquals(BorderStyle.THIN, body.getCellStyle().getBorderLeft());
             assertEquals(BorderStyle.THIN, body.getCellStyle().getBorderRight());

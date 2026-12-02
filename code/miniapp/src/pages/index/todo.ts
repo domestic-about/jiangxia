@@ -9,21 +9,16 @@ import { normalizeIdentity } from '@/types/identity'
 // 三条口径：
 // 1. **只给内部**：身份只认 `/mp/me` 的 identity，外部、缺失、不认识 → 不显示（绝不默认当内部）。
 //    外部首页一个字都不变。
-// 2. **固定三项、固定顺序**：待核验样本 / 待核验石蜡包埋送样 / -80 超期未转液氮。
-//    数为 0 的项弱化显示但**不隐藏**；三项都是 0 → 整块只剩一行「暂无待处理」。
-// 3. 数字只来自 `GET /lqg/home/todo`（与工作台首页同一次现算，不在前端数列表）。
-//    只读这三个键：`pendingSamples`（组织 + 类器官之和，A 组拆出的 pendingTissue / pendingOrganoid 不读）、
-//    `pendingEmbeds`、`cryoOverdue`；外部用户待核验、渲染失败两项是工作台的事，这里不出。
-
-/** 三项的键（顺序即显示顺序），与 `HomeTodoVo` 的字段名逐字一致 */
-export const TODO_KEYS = ['pendingSamples', 'pendingEmbeds', 'cryoOverdue'] as const
+// 原有三项之后显示外部人员待核验数，与审核列表保持同一口径。
+export const TODO_KEYS = ['pendingSamples', 'pendingEmbeds', 'cryoOverdue', 'pendingExtUsers'] as const
 export type TodoKey = (typeof TODO_KEYS)[number]
 
-/** 三项的文案 */
+/** 四项的文案 */
 export const TODO_LABEL: Record<TodoKey, string> = {
   pendingSamples: '待核验样本',
   pendingEmbeds: '待核验石蜡包埋送样',
   cryoOverdue: '-80 超期未转液氮',
+  pendingExtUsers: '待核验人员与组别',
 }
 
 /**
@@ -35,9 +30,10 @@ export const TODO_TARGET: Record<TodoKey, string> = {
   pendingSamples: '/pages/verify/index?tab=tissue',
   pendingEmbeds: '/pages/verify/index?tab=embed',
   cryoOverdue: '/pages/ledger/index?sheet=cryo&tab=overdue',
+  pendingExtUsers: '/pages/me/people',
 }
 
-/** 三项都是 0 时整块只剩的那一行 */
+/** 全部为 0 时的空态文案。 */
 export const TODO_EMPTY_TEXT = '暂无待处理'
 
 /** 一项的展示数据（组件只渲染，不再判断） */
@@ -68,7 +64,7 @@ export function todoCount(todo: unknown, key: TodoKey): number {
   return Math.floor(n)
 }
 
-/** 固定三项（顺序 = TODO_KEYS），0 的项 muted */
+/** 固定四项（顺序 = TODO_KEYS），0 的项 muted */
 export function todoItems(todo: unknown): TodoItem[] {
   return TODO_KEYS.map((key) => {
     const count = todoCount(todo, key)
@@ -76,7 +72,7 @@ export function todoItems(todo: unknown): TodoItem[] {
   })
 }
 
-/** 三项都是 0 → 整块显示成一行「暂无待处理」 */
+/** 四项都是 0 → 整块显示成一行「暂无待处理」 */
 export function todoAllClear(todo: unknown): boolean {
   return TODO_KEYS.every(key => todoCount(todo, key) === 0)
 }

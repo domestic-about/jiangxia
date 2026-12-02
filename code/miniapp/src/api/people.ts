@@ -26,3 +26,14 @@ export interface ReviewBody {
 export const fetchReviewAccess = () => http.get<boolean>('/lqg/auth/ext-user/access', undefined, { silent: true })
 export const fetchReviewPeople = (bindStatus: string) => http.get<ReviewPerson[]>('/lqg/auth/ext-user/list', { bindStatus }, { silent: true })
 export const reviewPerson = (id: string | number, body: ReviewBody) => http.put<void>(`/lqg/auth/ext-user/${id}/verify`, body, { silent: true })
+
+export interface StaffGrantCandidate {
+  userId: string | number
+  name?: string | null
+}
+
+export const fetchStaffGrantCandidate = (phone: string) =>
+  http.get<StaffGrantCandidate>('/mp/int/staff-grant/candidate', { phone }, { silent: true })
+
+export const grantInternalStaff = (userId: string | number, phone: string) =>
+  http.post<void>('/mp/int/staff-grant', { userId, phone }, { silent: true })

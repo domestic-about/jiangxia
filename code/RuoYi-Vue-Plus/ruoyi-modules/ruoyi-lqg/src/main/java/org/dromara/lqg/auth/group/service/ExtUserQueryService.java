@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.mybatis.helper.DataPermissionHelper;
 import org.dromara.lqg.auth.group.domain.vo.ExtUserVo;
+import org.dromara.lqg.auth.group.guard.ExtBindStateMachine;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -41,6 +42,17 @@ public class ExtUserQueryService {
     private static final String SQL_SAMPLE_TABLE_EXISTS =
         "SELECT to_regclass('public.t_lqg_sample') IS NOT NULL";
 
+    private static final String EXTERNAL_PROFILES = """
+            FROM t_lqg_ext_profile p
+            JOIN sys_user u   ON u.user_id = p.user_id AND u.del_flag = '0'
+            JOIN sys_user_role ur ON ur.user_id = u.user_id
+            JOIN sys_role r   ON r.role_id = ur.role_id AND r.del_flag = '0'
+            LEFT JOIN t_lqg_source_unit su ON su.id = p.unit_id AND su.del_flag = '0'
+            LEFT JOIN t_lqg_unit_group  sg ON sg.id = p.group_id AND sg.del_flag = '0'
+           WHERE p.del_flag = '0'
+             AND r.role_key = 'lqg_external'
+        """;
+
     private final JdbcTemplate jdbcTemplate;
 
     /**
@@ -66,15 +78,7 @@ public class ExtUserQueryService {
                        p.reject_reason                            AS reject_reason,
                        u.login_date                               AS last_login_time,
                        %s                                         AS sample_count
-                  FROM t_lqg_ext_profile p
-                  JOIN sys_user u   ON u.user_id = p.user_id AND u.del_flag = '0'
-                  JOIN sys_user_role ur ON ur.user_id = u.user_id
-                  JOIN sys_role r   ON r.role_id = ur.role_id AND r.del_flag = '0'
-                  LEFT JOIN t_lqg_source_unit su ON su.id = p.unit_id AND su.del_flag = '0'
-                  LEFT JOIN t_lqg_unit_group  sg ON sg.id = p.group_id AND sg.del_flag = '0'
-                 WHERE p.del_flag = '0'
-                   AND r.role_key = 'lqg_external'
-                """.formatted(sampleCountExpression()));
+                """.formatted(sampleCountExpression()) + EXTERNAL_PROFILES);
 
             List<Object> args = new ArrayList<>();
             if (StringUtils.isNotBlank(bindStatus)) {
@@ -90,6 +94,11 @@ public class ExtUserQueryService {
             List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql.toString(), args.toArray());
             return rows.stream().map(ExtUserQueryService::toVo).toList();
         });
+    }
+
+    public long countPending() {
+        return jdbcTemplate.queryForObject("SELECT count(*) " + EXTERNAL_PROFILES + " AND p.bind_status = ?",
+            Long.class, ExtBindStateMachine.PENDING);
     }
 
     /**

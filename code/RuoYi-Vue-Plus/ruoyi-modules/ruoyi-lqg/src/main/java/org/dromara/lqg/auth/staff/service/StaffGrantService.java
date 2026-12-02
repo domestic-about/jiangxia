@@ -30,6 +30,8 @@ import org.dromara.system.mapper.SysUserRoleMapper;
 import org.dromara.system.service.ISysRoleService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -139,6 +141,79 @@ public class StaffGrantService {
             return result;
         });
     }
+
+    /** 小程序按手机号精确查询，确认后操作同一账号。 */
+    public MpGrantCandidate findMpGrantCandidate(String phone) {
+        return DataPermissionHelper.ignore(() -> {
+            SysUser user = requireMpGrantCandidate(phone);
+            ExtProfile profile = extProfileMapper.selectOne(new LambdaQueryWrapper<ExtProfile>()
+                .eq(ExtProfile::getUserId, user.getUserId()));
+            String submittedName = profile == null ? null : profile.getRealName();
+            String name = StringUtils.isNotBlank(submittedName) ? submittedName : user.getNickName();
+            if (name != null && name.matches("wx_[0-9]+")) {
+                name = null;
+            }
+            return new MpGrantCandidate(user.getUserId(), name);
+        });
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void grantInternalFromMp(Long expectedUserId, String phone) {
+        Long operatorId = LoginHelper.getUserId();
+        DataPermissionHelper.ignore(() -> {
+            SysUser target = requireMpGrantCandidate(phone);
+            if (!target.getUserId().equals(expectedUserId)) {
+                throw new ServiceException("账号已变化，请重新查询");
+            }
+            long roleId = requireGrantableRole(StaffGrantRules.INTERNAL_ROLE_KEY);
+            if (staffAccountMapper.promoteExternal(target.getUserId(), phone, ROLE_ID_EXTERNAL, roleId) != 1) {
+                throw new ServiceException("账号或角色已变化，请重新查询");
+            }
+            // 登录会话仍缓存旧角色。提交后退出旧会话，下次微信登录即按新角色生效。
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    try {
+                        StpUtil.logout(target.getUserType() + ":" + target.getUserId());
+                    } catch (RuntimeException e) {
+                        log.warn("内部授权已保存，旧会话退出失败：userId={}", target.getUserId(), e);
+                    }
+                }
+            });
+            log.info("小程序授权内部人员：userId={} 操作人={}", target.getUserId(), operatorId);
+            return null;
+        });
+    }
+
+    private SysUser requireMpGrantCandidate(String phone) {
+        List<SysUser> matches = userMapper.selectList(new LambdaQueryWrapper<SysUser>()
+            .eq(SysUser::getPhonenumber, phone).last("LIMIT 2"));
+        if (matches.isEmpty()) {
+            throw new ServiceException("未找到该手机号的账号，请同事先登录小程序");
+        }
+        if (matches.size() != 1) {
+            throw new ServiceException("该手机号对应多个账号，请管理员在工作台核对");
+        }
+        SysUser user = matches.getFirst();
+        if (!SystemConstants.NORMAL.equals(user.getStatus())) {
+            throw new ServiceException("该账号已停用，请联系管理员");
+        }
+        List<SysUserRole> roles = userRoleMapper.selectList(new LambdaQueryWrapper<SysUserRole>()
+            .eq(SysUserRole::getUserId, user.getUserId()));
+        if (roles.size() != 1 || roles.getFirst().getRoleId() != ROLE_ID_EXTERNAL) {
+            throw new ServiceException("该账号已是内部人员或具有其他角色，请在工作台核对");
+        }
+        if (StringUtils.isNotBlank(user.getPassword())) {
+            throw new ServiceException("该账号曾设置工作台密码，请由管理员在工作台授权");
+        }
+        if (!wxBindMapper.exists(new LambdaQueryWrapper<WxBind>()
+            .eq(WxBind::getUserId, user.getUserId()).eq(WxBind::getPhone, phone))) {
+            throw new ServiceException("请同事先用该手机号登录小程序");
+        }
+        return user;
+    }
+
+    public record MpGrantCandidate(Long userId, String name) {}
 
     // ── 写 ───────────────────────────────────────────────────────────────────
 
