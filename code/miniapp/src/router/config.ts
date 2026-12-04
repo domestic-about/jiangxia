@@ -1,4 +1,4 @@
-/** 用户主动登录使用的页面路径 */
+/** 兼容旧的登录页链接，页面内的登录入口使用 LoginSheet */
 export const LOGIN_PAGE = '/pages/login/index'
 
 /** 登录后的落地页（首页是 tab 页，只能 reLaunch / switchTab） */

@@ -1,4 +1,4 @@
-// 测试身份登录入口的 seed 身份（**只在开了 mock 登录的构建里存在**，见 pages/login/index.vue）。
+// 测试身份登录入口的 seed 身份（只在开启 mock 登录的构建中由 LoginSheet 使用）。
 //
 // 走 AUTH-LOGIN-001 落地的 mock 路径：`xcxCode="mock:<key>"` + `phoneCode="mock:<手机号>"`，
 // grantType=xcx；后端把 key 换成 openid `mock-openid-<key>`，与 doc/verify/seed/ 里的绑定逐字对应

@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import type { HomeTodo } from '@/api/verify'
 import { fetchHomeTodo } from '@/api/verify'
 import EntryGrid from '@/components/biz/EntryGrid.vue'
+import LoginSheet from '@/components/lqg/LoginSheet.vue'
 import TodoCard from '@/components/biz/TodoCard.vue'
 import IdentityBar from '@/components/ui/IdentityBar.vue'
 import LineIcon from '@/components/ui/LineIcon.vue'
@@ -13,7 +14,8 @@ import { entryTarget, entriesFor } from '@/pages/index/entries'
 import type { TodoItem } from '@/pages/index/todo'
 import { showTodo, todoAllClear, todoItems } from '@/pages/index/todo'
 import { goPage } from '@/router/config'
-import { PUBLIC_FORM_PAGE, PUBLIC_FORMS, openLogin, publicForm } from '@/router/guest'
+import type { LoginIntent } from '@/router/guest'
+import { PUBLIC_FORM_PAGE, PUBLIC_FORMS, publicForm } from '@/router/guest'
 import { useUserStore } from '@/store/user'
 import { normalizeIdentity } from '@/types/identity'
 import { UNBOUND_HINT, normalizeBindStatus, unitGroupWithStatus } from '@/utils/ext-profile'
@@ -40,6 +42,7 @@ definePage({
 
 const store = useUserStore()
 const failed = ref(false)
+const login = ref<LoginIntent>()
 
 /** 「待处理」：接口原样结果（null = 还没取到过）与本次取数状态 */
 const todo = ref<HomeTodo | null>(null)
@@ -114,8 +117,7 @@ function onTodoPick(item: TodoItem) {
 
 function onPick(key: EntryKey) {
   if (!store.token) {
-    const form = publicForm(key)
-    if (form) goPage(`${PUBLIC_FORM_PAGE}?kind=${form}`)
+    login.value = publicForm(key)
     return
   }
   const target = entryTarget(store.identity, key)
@@ -128,7 +130,7 @@ function onPick(key: EntryKey) {
 }
 
 function goLogin() {
-  openLogin('account')
+  login.value = 'home'
 }
 
 function retry() {
@@ -142,10 +144,11 @@ function retry() {
       <view class="lqg-card guest-home">
         <text class="guest-home__org">{{ LEGAL_OPERATOR }}</text>
         <text class="guest-home__title">样本送检指南</text>
-        <text>选择组织样本、类器官或石蜡包埋表单，查看填写项和送样说明。</text>
+        <text>查看送检流程和填写说明，或选择表单开始送检。</text>
+        <button class="home__btn guest-home__guide" @click="goPage(PUBLIC_FORM_PAGE)">浏览空白表单</button>
       </view>
 
-      <EntryGrid :entries="PUBLIC_FORMS" preview @pick="onPick" />
+      <EntryGrid :entries="PUBLIC_FORMS" @pick="onPick" />
 
       <view class="lqg-card guest-home">
         <text class="guest-home__title">送检流程</text>
@@ -153,7 +156,6 @@ function retry() {
         <text>如需石蜡包埋，请先提交相应样本，以便在填写包埋送样单时关联。</text>
       </view>
     </template>
-
     <template v-else>
       <IdentityBar
         :name="store.name"
@@ -195,6 +197,7 @@ function retry() {
         </button>
       </view>
     </template>
+    <LoginSheet v-model="login" @signed-in="goPage" />
   </view>
 </template>
 
@@ -237,5 +240,10 @@ function retry() {
 
 .home__btn::after {
   border: none;
+}
+
+.guest-home__guide {
+  align-self: flex-start;
+  margin: 0;
 }
 </style>

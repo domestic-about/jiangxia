@@ -4,6 +4,7 @@ import InternalAdminBlock from '@/components/biz/InternalAdminBlock.vue'
 import MeHeader from '@/components/biz/MeHeader.vue'
 import MeRow from '@/components/biz/MeRow.vue'
 import MeSectionTitle from '@/components/biz/MeSectionTitle.vue'
+import LoginSheet from '@/components/lqg/LoginSheet.vue'
 import LineIcon from '@/components/ui/LineIcon.vue'
 import LoadState from '@/components/ui/LoadState.vue'
 import { LEGAL_OPERATOR } from '@/config/legal'
@@ -16,7 +17,7 @@ import {
   meSections,
 } from '@/pages/index/entries'
 import { HOME_PAGE, goPage } from '@/router/config'
-import { openLogin } from '@/router/guest'
+import type { LoginIntent } from '@/router/guest'
 import { useUserStore } from '@/store/user'
 import { normalizeIdentity } from '@/types/identity'
 import { fetchReviewAccess } from '@/api/people'
@@ -50,6 +51,7 @@ definePage({
 })
 
 const store = useUserStore()
+const login = ref<LoginIntent>()
 const failed = ref(false)
 const reviewAllowed = ref(false)
 const pendingPeople = ref(0)
@@ -103,7 +105,12 @@ async function refresh() {
 onShow(refresh)
 
 function goLogin() {
-  openLogin('account')
+  login.value = 'account'
+}
+
+function onSignedIn(destination: string) {
+  if (destination === '/pages/me/index') refresh()
+  else goPage(destination)
 }
 
 function onAdminPick(key: EntryKey) {
@@ -143,7 +150,7 @@ function logout() {
           icon="history"
           title="查看历史编辑记录"
           desc="登录后查看提交进度和核验结果"
-          @click="openLogin('history')"
+          @click="login = 'history'"
         />
       </view>
     </template>
@@ -228,6 +235,7 @@ function logout() {
       <LineIcon name="logout" :size="18" />
       <text class="mine__logout-t">退出登录</text>
     </view>
+    <LoginSheet v-model="login" @signed-in="onSignedIn" />
   </view>
 </template>
 

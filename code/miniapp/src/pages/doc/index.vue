@@ -4,10 +4,11 @@ import type { DocListRow } from '@/api/doc'
 import { fetchExtDocList, fetchIntDocList } from '@/api/doc'
 import DocGroupCard from '@/components/lqg/DocGroupCard.vue'
 import { goPage } from '@/router/config'
-import { openLogin } from '@/router/guest'
+import type { LoginIntent } from '@/router/guest'
 import EmptyState from '@/components/lqg/EmptyState.vue'
 import ErrorState from '@/components/lqg/ErrorState.vue'
 import LoadingState from '@/components/lqg/LoadingState.vue'
+import LoginSheet from '@/components/lqg/LoginSheet.vue'
 import { DOC_SECTION_NAME, DOC_TAB_NAME } from '@/config/app'
 import { groupDocs } from '@/pages/doc/group'
 import { useUserStore } from '@/store/user'
@@ -34,6 +35,7 @@ definePage({
 })
 
 const store = useUserStore()
+const login = ref<LoginIntent>()
 
 const rows = ref<DocListRow[]>([])
 const loading = ref(true)
@@ -201,6 +203,11 @@ onShow(() => {
   uni.setNavigationBarTitle({ title: DOC_TAB_NAME })
   refresh()
 })
+
+function onSignedIn(destination: string) {
+  if (destination === '/pages/doc/index') refresh()
+  else goPage(destination)
+}
 </script>
 
 <template>
@@ -208,7 +215,7 @@ onShow(() => {
     <view v-if="!store.token" class="lqg-card doc__guest">
       <text class="doc__guest-title">如何查看质控结果</text>
       <text>实验室完成质控后，结果将显示在对应样本下。登录后可查看获准访问的文档，并预览或下载。</text>
-      <button class="doc__guest-button" @click="openLogin('documents')">查看我的质控结果</button>
+      <button class="doc__guest-button" @click="login = 'documents'">查看我的质控结果</button>
     </view>
     <template v-else>
       <!-- ★ 2026-09-30 甲方要求：小程序里也能编辑质控文档（只给内部人员）——入口在这里，
@@ -293,6 +300,7 @@ onShow(() => {
       <!-- 空状态：甲方口径逐字（UI:mp.doc.list / ticket §2） -->
       <EmptyState v-else state="empty" text="结果出具后会显示在这里" />
     </template>
+    <LoginSheet v-model="login" @signed-in="onSignedIn" />
   </view>
 </template>
 

@@ -1,11 +1,11 @@
 import { ENTRY_KEYS, INTERNAL_ONLY_ENTRY, ME_TARGET, entryTarget } from '@/pages/index/entries'
 import { normalizeIdentity } from '@/types/identity'
-import { HOME_PAGE, LOGIN_PAGE, TAB_PAGES, goPage } from './config'
+import { HOME_PAGE, LOGIN_PAGE, TAB_PAGES } from './config'
 
 export const PUBLIC_FORM_PAGE = '/pages/guide/form'
 export const PUBLIC_FORMS = ENTRY_KEYS.filter(key => key !== INTERNAL_ONLY_ENTRY)
 export type PublicForm = (typeof PUBLIC_FORMS)[number]
-export type LoginIntent = PublicForm | 'documents' | 'history' | 'account'
+export type LoginIntent = PublicForm | 'documents' | 'history' | 'account' | 'home'
 
 const PUBLIC_PAGES = [...TAB_PAGES, LOGIN_PAGE, PUBLIC_FORM_PAGE, ME_TARGET.agreement, ME_TARGET.privacy]
 
@@ -19,14 +19,10 @@ export function publicForm(raw: unknown): PublicForm | undefined {
 }
 
 export function loginIntent(raw: unknown): LoginIntent | undefined {
-  if (raw === 'documents' || raw === 'history' || raw === 'account') {
+  if (raw === 'documents' || raw === 'history' || raw === 'account' || raw === 'home') {
     return raw
   }
   return publicForm(raw)
-}
-
-export function openLogin(intent: LoginIntent): void {
-  goPage(`${LOGIN_PAGE}?intent=${intent}`)
 }
 
 export function loginDestination(intent: LoginIntent | undefined, identity: unknown): string {

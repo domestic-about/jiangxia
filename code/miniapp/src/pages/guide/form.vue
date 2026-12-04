@@ -1,18 +1,22 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import EntryGrid from '@/components/biz/EntryGrid.vue'
+import LoginSheet from '@/components/lqg/LoginSheet.vue'
 import { EXTERNAL_FIELDS as embedFields, fieldLabel as embedLabel } from '@/pages/embed/layout'
+import type { EntryKey } from '@/pages/index/entries'
 import { ENTRY_TITLE, entryTarget } from '@/pages/index/entries'
 import { EXTERNAL_FIELDS as organoidFields, fieldLabel as organoidLabel } from '@/pages/organoid/layout'
 import { SEND_FIELDS, fieldLabel as sampleLabel } from '@/pages/sample/layout'
-import { HOME_PAGE, goPage } from '@/router/config'
-import type { PublicForm } from '@/router/guest'
-import { openLogin, publicForm } from '@/router/guest'
+import { goPage } from '@/router/config'
+import type { LoginIntent, PublicForm } from '@/router/guest'
+import { PUBLIC_FORM_PAGE, PUBLIC_FORMS, publicForm } from '@/router/guest'
 import { useUserStore } from '@/store/user'
 
 definePage({ style: { navigationBarTitleText: '送检表单预览' } })
 
 const store = useUserStore()
 const kind = ref<PublicForm>()
+const login = ref<LoginIntent>()
 
 const previews = {
   sample: {
@@ -37,10 +41,15 @@ onLoad((options) => {
   uni.setNavigationBarTitle({ title: title.value })
 })
 
+function choosePreview(key: EntryKey) {
+  const form = publicForm(key)
+  if (form) goPage(`${PUBLIC_FORM_PAGE}?kind=${form}`)
+}
+
 async function startSubmission() {
   if (!kind.value) return
   if (!store.token) {
-    openLogin(kind.value)
+    login.value = kind.value
     return
   }
 
@@ -74,10 +83,8 @@ async function startSubmission() {
       <button class="form-preview__action" @click="startSubmission">开始送检</button>
       <text v-if="!store.token" class="form-preview__help">提交送检单需要登录，以便找回记录和查看处理结果。</text>
     </template>
-    <view v-else class="lqg-state">
-      <text class="lqg-state__text">请选择要预览的送检表单</text>
-      <button class="form-preview__action" @click="goPage(HOME_PAGE)">返回首页</button>
-    </view>
+    <EntryGrid v-else :entries="PUBLIC_FORMS" preview @pick="choosePreview" />
+    <LoginSheet v-model="login" @signed-in="goPage" />
   </view>
 </template>
 

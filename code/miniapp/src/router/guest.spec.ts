@@ -22,6 +22,7 @@ describe('访客路由', () => {
     expect(loginDestination(loginIntent('embed'), 'external')).toBe('/pages/embed/form?mode=new')
     expect(loginDestination(loginIntent('history'), 'internal')).toBe('/pages/history/index')
     expect(loginDestination(loginIntent('documents'), 'external')).toBe('/pages/doc/index')
+    expect(loginDestination(loginIntent('home'), 'external')).toBe('/pages/index/index')
     expect(loginDestination(loginIntent('sample'), null)).toBe('/pages/index/index')
   })
 })

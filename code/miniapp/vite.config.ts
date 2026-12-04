@@ -49,7 +49,7 @@ export default defineConfig(({ mode }) => {
         name: 'strip-development-login',
         enforce: 'pre',
         transform(source, id) {
-          if (id !== normalizePath(path.resolve(process.cwd(), 'src/pages/login/index.vue'))) return
+          if (id !== normalizePath(path.resolve(process.cwd(), 'src/components/lqg/LoginSheet.vue'))) return
           // Remove both the code and the view before the uni-app template compiler runs.
           return source.replace(/^.*lqg-dev-login:start.*\n[\s\S]*?^.*lqg-dev-login:end.*\n/gm, '')
         },
