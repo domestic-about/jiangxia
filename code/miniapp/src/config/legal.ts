@@ -24,7 +24,7 @@ export const LEGAL_CONTACT: { phone: string, email: string } = {
 export const LEGAL_PENDING_TEXT = '上线前公布'
 
 /** 两份文件的更新日期 */
-export const LEGAL_UPDATED = '2026 年 9 月 23 日'
+export const LEGAL_UPDATED = '2026 年 12 月 3 日'
 
 /** 正文的一节：标题 + 若干段（两页的正文各自写在页面文件里） */
 export interface LegalSection {

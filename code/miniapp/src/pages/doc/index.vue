@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { DocListRow } from '@/api/doc'
 import { fetchExtDocList, fetchIntDocList } from '@/api/doc'
 import DocGroupCard from '@/components/lqg/DocGroupCard.vue'
 import { goPage } from '@/router/config'
+import { openLogin } from '@/router/guest'
 import EmptyState from '@/components/lqg/EmptyState.vue'
 import ErrorState from '@/components/lqg/ErrorState.vue'
 import LoadingState from '@/components/lqg/LoadingState.vue'
@@ -37,6 +38,12 @@ const store = useUserStore()
 const rows = ref<DocListRow[]>([])
 const loading = ref(true)
 const failed = ref(false)
+
+watch(() => store.token, () => {
+  rows.value = []
+  loading.value = true
+  failed.value = false
+}, { flush: 'sync' })
 
 /** 时间范围：全部 / 近一周 / 近一月 / 自定义（自定义给两个日期） */
 type RangeKey = 'all' | 'week' | 'month' | 'custom'
@@ -74,7 +81,7 @@ const RANGES: Array<{ value: RangeKey, label: string }> = [
 
 const groups = computed(() => groupDocs(rows.value))
 
-/** 身份的**唯一**来源是 /mp/me（SYS-MP-001）：认不出来就不猜，按外部那条（最窄）打 */
+/** 已知身份决定使用哪条文档接口。 */
 const identity = computed(() => normalizeIdentity(store.identity))
 
 /** `yyyy-MM-dd`（拼给接口的完成时间范围；接口的止端按当天 23:59:59 收口） */
@@ -104,10 +111,11 @@ function rangeParams(): { publishedBegin?: string, publishedEnd?: string } {
 }
 
 async function load() {
+  const token = store.token
+  if (!token || !identity.value) return
   loading.value = true
   failed.value = false
   try {
-    // 身份还没拉回来时按外部那条打（最窄的那条），拿到 /mp/me 之后再刷一次
     const internal = identity.value === 'internal'
     const fetcher = internal ? fetchIntDocList : fetchExtDocList
     const res = await fetcher({
@@ -117,13 +125,13 @@ async function load() {
       pageSize: 100,
       ...rangeParams(),
     })
-    rows.value = res.rows ?? []
+    if (store.token === token) rows.value = res.rows ?? []
   }
   catch {
-    failed.value = true
+    if (store.token === token) failed.value = true
   }
   finally {
-    loading.value = false
+    if (store.token === token) loading.value = false
   }
 }
 
@@ -159,114 +167,158 @@ function pickCustom() {
   load()
 }
 
-// 种属那一行的选项来自字典（拉不到用内置四个，不挡看清单）
-onLoad(() => {
-  fetchSpeciesOptions().then((list) => {
-    speciesFilters.value = speciesFilterOptions(list)
-  })
-})
-
-onShow(async () => {
-  uni.setNavigationBarTitle({ title: DOC_TAB_NAME })
+async function refresh() {
+  if (!store.token) {
+    rows.value = []
+    return
+  }
   if (!store.me) {
     try {
       await store.loadMe()
     }
     catch {
-      // /mp/me 失败也要把清单试一遍：清单接口自己会判身份（外部拿不到内部清单）
+      rows.value = []
+      failed.value = true
+      loading.value = false
+      return
     }
   }
+  if (!identity.value) {
+    rows.value = []
+    failed.value = true
+    loading.value = false
+    return
+  }
+  if (identity.value === 'internal') {
+    fetchSpeciesOptions().then((list) => {
+      speciesFilters.value = speciesFilterOptions(list)
+    })
+  }
   load()
+}
+
+onShow(() => {
+  uni.setNavigationBarTitle({ title: DOC_TAB_NAME })
+  refresh()
 })
 </script>
 
 <template>
   <view class="doc">
-    <!-- ★ 2026-09-30 甲方要求：小程序里也能编辑质控文档（只给内部人员）——入口在这里，
-         下面每个样本卡片上也有「编辑」。外部人员看不到这张卡。 -->
-    <view v-if="identity === 'internal'" class="lqg-card doc__edit" @click="goPage('/pages/qc/list')">
-      <view class="doc__edit-main">
-        <text class="doc__edit-t">填写 / 编辑质控文档</text>
-        <text class="doc__edit-d">三份表都能填：文字、图片、附件、评分，保存后完成并同步</text>
-      </view>
-      <text class="doc__edit-arrow">›</text>
+    <view v-if="!store.token" class="lqg-card doc__guest">
+      <text class="doc__guest-title">如何查看质控结果</text>
+      <text>实验室完成质控后，结果将显示在对应样本下。登录后可查看获准访问的文档，并预览或下载。</text>
+      <button class="doc__guest-button" @click="openLogin('documents')">查看我的质控结果</button>
     </view>
-
-    <!-- 顶部筛选（UI:mp.doc.list）：一张卡片两行 —— 行首小标签「时间」「类型」把两组分开；
-         每一行都不换行，390 宽放不下就这一行自己横向滑动（Kevin 2026-09-24 本机验收） -->
-    <view class="lqg-card doc__panel">
-      <view class="doc__row">
-        <text class="doc__label">时间</text>
-        <scroll-view class="doc__scroll" scroll-x :show-scrollbar="false" enhanced>
-          <view class="doc__chips">
-            <text
-              v-for="item in RANGES"
-              :key="item.value"
-              class="lqg-seg__item doc__chip"
-              :class="{ 'lqg-seg__item--on': range === item.value }"
-              @click="pickRange(item.value)"
-            >{{ item.label }}</text>
-          </view>
-        </scroll-view>
+    <template v-else>
+      <!-- ★ 2026-09-30 甲方要求：小程序里也能编辑质控文档（只给内部人员）——入口在这里，
+           下面每个样本卡片上也有「编辑」。外部人员看不到这张卡。 -->
+      <view v-if="identity === 'internal'" class="lqg-card doc__edit" @click="goPage('/pages/qc/list')">
+        <view class="doc__edit-main">
+          <text class="doc__edit-t">填写 / 编辑质控文档</text>
+          <text class="doc__edit-d">三份表都能填：文字、图片、附件、评分，保存后完成并同步</text>
+        </view>
+        <text class="doc__edit-arrow">›</text>
       </view>
 
-      <!-- 自定义：两个原生日期选择器（选完点「确定」才拉），挂在「时间」这一行下面 -->
-      <view v-if="range === 'custom'" class="doc__custom">
-        <picker mode="date" :value="customBegin" @change="(e: any) => { customBegin = e.detail.value }">
-          <text class="doc__date">{{ customBegin || '开始日期' }}</text>
-        </picker>
-        <text class="doc__tilde">~</text>
-        <picker mode="date" :value="customEnd" @change="(e: any) => { customEnd = e.detail.value }">
-          <text class="doc__date">{{ customEnd || '结束日期' }}</text>
-        </picker>
-        <text class="doc__ok" @click="pickCustom">确定</text>
+      <!-- 顶部筛选（UI:mp.doc.list）：一张卡片两行 —— 行首小标签「时间」「类型」把两组分开；
+           每一行都不换行，390 宽放不下就这一行自己横向滑动（Kevin 2026-09-24 本机验收） -->
+      <view class="lqg-card doc__panel">
+        <view class="doc__row">
+          <text class="doc__label">时间</text>
+          <scroll-view class="doc__scroll" scroll-x :show-scrollbar="false" enhanced>
+            <view class="doc__chips">
+              <text
+                v-for="item in RANGES"
+                :key="item.value"
+                class="lqg-seg__item doc__chip"
+                :class="{ 'lqg-seg__item--on': range === item.value }"
+                @click="pickRange(item.value)"
+              >{{ item.label }}</text>
+            </view>
+          </scroll-view>
+        </view>
+
+        <!-- 自定义：两个原生日期选择器（选完点「确定」才拉），挂在「时间」这一行下面 -->
+        <view v-if="range === 'custom'" class="doc__custom">
+          <picker mode="date" :value="customBegin" @change="(e: any) => { customBegin = e.detail.value }">
+            <text class="doc__date">{{ customBegin || '开始日期' }}</text>
+          </picker>
+          <text class="doc__tilde">~</text>
+          <picker mode="date" :value="customEnd" @change="(e: any) => { customEnd = e.detail.value }">
+            <text class="doc__date">{{ customEnd || '结束日期' }}</text>
+          </picker>
+          <text class="doc__ok" @click="pickCustom">确定</text>
+        </view>
+
+        <view class="doc__row doc__row--line">
+          <text class="doc__label">类型</text>
+          <scroll-view class="doc__scroll" scroll-x :show-scrollbar="false" enhanced>
+            <view class="doc__chips">
+              <text
+                v-for="item in KIND_FILTERS"
+                :key="item.value || 'all'"
+                class="lqg-seg__item doc__chip"
+                :class="{ 'lqg-seg__item--on': kind === item.value }"
+                @click="pickKind(item.value)"
+              >{{ item.label }}</text>
+            </view>
+          </scroll-view>
+        </view>
+
+        <!-- 种属：只给内部人员（见 script 里的说明）；与上面两行同一个样子，放不下这一行自己左右滑 -->
+        <view v-if="identity === 'internal'" class="doc__row doc__row--line">
+          <text class="doc__label">种属</text>
+          <scroll-view class="doc__scroll" scroll-x :show-scrollbar="false" enhanced>
+            <view class="doc__chips">
+              <text
+                v-for="item in speciesFilters"
+                :key="item.value || 'all'"
+                class="lqg-seg__item doc__chip"
+                :class="{ 'lqg-seg__item--on': species === item.value }"
+                @click="pickSpecies(item.value)"
+              >{{ item.value ? item.label : '全部' }}</text>
+            </view>
+          </scroll-view>
+        </view>
       </view>
 
-      <view class="doc__row doc__row--line">
-        <text class="doc__label">类型</text>
-        <scroll-view class="doc__scroll" scroll-x :show-scrollbar="false" enhanced>
-          <view class="doc__chips">
-            <text
-              v-for="item in KIND_FILTERS"
-              :key="item.value || 'all'"
-              class="lqg-seg__item doc__chip"
-              :class="{ 'lqg-seg__item--on': kind === item.value }"
-              @click="pickKind(item.value)"
-            >{{ item.label }}</text>
-          </view>
-        </scroll-view>
-      </view>
+      <view class="lqg-gl">{{ DOC_SECTION_NAME }}</view>
 
-      <!-- 种属：只给内部人员（见 script 里的说明）；与上面两行同一个样子，放不下这一行自己左右滑 -->
-      <view v-if="identity === 'internal'" class="doc__row doc__row--line">
-        <text class="doc__label">种属</text>
-        <scroll-view class="doc__scroll" scroll-x :show-scrollbar="false" enhanced>
-          <view class="doc__chips">
-            <text
-              v-for="item in speciesFilters"
-              :key="item.value || 'all'"
-              class="lqg-seg__item doc__chip"
-              :class="{ 'lqg-seg__item--on': species === item.value }"
-              @click="pickSpecies(item.value)"
-            >{{ item.value ? item.label : '全部' }}</text>
-          </view>
-        </scroll-view>
-      </view>
-    </view>
-
-    <view class="lqg-gl">{{ DOC_SECTION_NAME }}</view>
-
-    <LoadingState v-if="loading" />
-    <ErrorState v-else-if="failed" text="没能加载文档清单" @retry="load" />
-    <template v-else-if="groups.length">
-      <DocGroupCard v-for="group in groups" :key="group.sampleId" :group="group" :editable="identity === 'internal'" />
+      <LoadingState v-if="loading" />
+      <ErrorState v-else-if="failed" text="没能加载文档清单" @retry="refresh" />
+      <template v-else-if="groups.length">
+        <DocGroupCard v-for="group in groups" :key="group.sampleId" :group="group" :editable="identity === 'internal'" />
+      </template>
+      <!-- 空状态：甲方口径逐字（UI:mp.doc.list / ticket §2） -->
+      <EmptyState v-else state="empty" text="结果出具后会显示在这里" />
     </template>
-    <!-- 空状态：甲方口径逐字（UI:mp.doc.list / ticket §2） -->
-    <EmptyState v-else state="empty" text="结果出具后会显示在这里" />
   </view>
 </template>
 
 <style lang="scss" scoped>
+.doc__guest {
+  margin: var(--lqg-sp-5) var(--lqg-gutter);
+  display: flex;
+  flex-direction: column;
+  gap: var(--lqg-sp-3);
+  color: var(--lqg-ink-2);
+  line-height: 1.6;
+  font-size: var(--lqg-fs-body);
+}
+
+.doc__guest-title {
+  color: var(--lqg-ink);
+  font-weight: var(--lqg-fw-semibold);
+}
+
+.doc__guest-button {
+  width: 100%;
+  margin-top: var(--lqg-sp-3);
+  background: var(--lqg-primary);
+  color: var(--lqg-card);
+}
+
 .doc__edit {
   margin: 0 var(--lqg-gutter) var(--lqg-sp-5);
   display: flex;

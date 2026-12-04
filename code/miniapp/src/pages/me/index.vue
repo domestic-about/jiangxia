@@ -15,7 +15,8 @@ import {
   ledgerTarget,
   meSections,
 } from '@/pages/index/entries'
-import { LOGIN_PAGE, goPage } from '@/router/config'
+import { HOME_PAGE, goPage } from '@/router/config'
+import { openLogin } from '@/router/guest'
 import { useUserStore } from '@/store/user'
 import { normalizeIdentity } from '@/types/identity'
 import { fetchReviewAccess } from '@/api/people'
@@ -72,16 +73,21 @@ const unitStatusText = computed(() => bindStatusText(store.ext?.bindStatus))
 const unitStatusTone = computed(() => bindStatusTone(store.ext?.bindStatus))
 
 async function refresh() {
+  const token = store.token
   failed.value = false
+  reviewAllowed.value = false
+  pendingPeople.value = 0
+  if (!token) return
   try {
     await store.loadMe()
-    reviewAllowed.value = false
-    pendingPeople.value = 0
     if (normalizeIdentity(store.identity) === 'internal') {
       try {
-        reviewAllowed.value = await fetchReviewAccess() === true
-        if (reviewAllowed.value) {
+        const allowed = await fetchReviewAccess() === true
+        if (store.token !== token) return
+        reviewAllowed.value = allowed
+        if (allowed) {
           const todo = await fetchHomeTodo()
+          if (store.token !== token) return
           pendingPeople.value = Number(todo.pendingExtUsers) || 0
         }
       }
@@ -97,7 +103,7 @@ async function refresh() {
 onShow(refresh)
 
 function goLogin() {
-  uni.reLaunch({ url: LOGIN_PAGE })
+  openLogin('account')
 }
 
 function onAdminPick(key: EntryKey) {
@@ -107,11 +113,11 @@ function onAdminPick(key: EntryKey) {
 function logout() {
   uni.showModal({
     title: '退出登录',
-    content: '退出后需要重新用微信手机号登录',
+    content: '退出后可以继续浏览送检指南和空白表单。',
     success: async (res) => {
       if (res.confirm) {
         await store.logout()
-        uni.reLaunch({ url: LOGIN_PAGE })
+        uni.reLaunch({ url: HOME_PAGE })
       }
     },
   })
@@ -120,7 +126,7 @@ function logout() {
 
 <template>
   <view class="mine">
-    <view class="lqg-card lqg-card--flush mine__head">
+    <view v-if="store.token" class="lqg-card lqg-card--flush mine__head">
       <MeHeader
         :name="store.name"
         :phone-masked="store.phoneMasked"
@@ -130,7 +136,19 @@ function logout() {
       />
     </view>
 
-    <LoadState v-if="store.loading && !store.me" state="loading" />
+    <template v-if="!store.token">
+      <MeSectionTitle title="我的记录" />
+      <view class="lqg-card lqg-card--flush mine__card">
+        <MeRow
+          icon="history"
+          title="查看历史编辑记录"
+          desc="登录后查看提交进度和核验结果"
+          @click="openLogin('history')"
+        />
+      </view>
+    </template>
+
+    <LoadState v-else-if="store.loading && !store.me" state="loading" />
 
     <template v-else-if="identity">
       <!-- 所有人：历史编辑记录 -->
@@ -190,17 +208,6 @@ function logout() {
         </view>
       </template>
 
-      <!-- 协议与隐私（正文在 SYS-RELEASE-001） -->
-      <MeSectionTitle title="协议与隐私" />
-      <view class="lqg-card lqg-card--flush mine__card">
-        <MeRow icon="agreement" title="用户协议" @click="goPage(ME_TARGET.agreement)" />
-        <MeRow icon="privacy" title="隐私政策" line @click="goPage(ME_TARGET.privacy)" />
-      </view>
-
-      <view class="lqg-card mine__logout" @click="logout">
-        <LineIcon name="logout" :size="18" />
-        <text class="mine__logout-t">退出登录</text>
-      </view>
     </template>
 
     <!-- 身份缺失 / 空 / 不认识：一个板块都不出 -->
@@ -209,6 +216,17 @@ function logout() {
       <button class="mine__btn" @click="failed ? refresh() : goLogin()">
         {{ failed ? '重新加载' : '去登录' }}
       </button>
+    </view>
+
+    <MeSectionTitle title="协议与隐私" />
+    <view class="lqg-card lqg-card--flush mine__card">
+      <MeRow icon="agreement" title="用户协议" @click="goPage(ME_TARGET.agreement)" />
+      <MeRow icon="privacy" title="隐私政策" line @click="goPage(ME_TARGET.privacy)" />
+    </view>
+
+    <view v-if="store.token" class="lqg-card mine__logout" @click="logout">
+      <LineIcon name="logout" :size="18" />
+      <text class="mine__logout-t">退出登录</text>
     </view>
   </view>
 </template>

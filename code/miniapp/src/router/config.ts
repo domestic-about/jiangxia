@@ -1,4 +1,4 @@
-/** 登录页路径（唯一出口，请求层 401 与页面跳转都从这里取） */
+/** 用户主动登录使用的页面路径 */
 export const LOGIN_PAGE = '/pages/login/index'
 
 /** 登录后的落地页（首页是 tab 页，只能 reLaunch / switchTab） */

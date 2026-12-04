@@ -1,6 +1,8 @@
-// token 的存取（SYS-MP-001）。
-// 只做「存哪儿、怎么取、怎么清」三件事；401 的清 token + 跳登录在 utils/request.ts。
+import type { Ref } from 'vue'
+import { ref } from 'vue'
+
 export const TOKEN_KEY = 'lqg_mp_token'
+let currentToken: Ref<string> | undefined
 
 export function getToken(): string {
   try {
@@ -13,15 +15,21 @@ export function getToken(): string {
 
 export function setToken(token: string): void {
   uni.setStorageSync(TOKEN_KEY, token)
+  if (currentToken) currentToken.value = token
 }
 
 export function clearToken(): void {
+  if (currentToken) currentToken.value = ''
   try {
     uni.removeStorageSync(TOKEN_KEY)
   }
   catch {
     // 存储不可用时静默：清 token 不是关键路径
   }
+}
+
+export function sessionToken(): Ref<string> {
+  return currentToken ??= ref(getToken())
 }
 
 export function hasToken(): boolean {

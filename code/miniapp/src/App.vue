@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { onLaunch } from '@dcloudio/uni-app'
-import { LOGIN_PAGE } from '@/router/config'
+import { HOME_PAGE } from '@/router/config'
+import { isPublicPage } from '@/router/guest'
 import { hasToken } from '@/utils/auth'
 
-// 冷启动守卫：没 token → 去登录页。
-// 有 token 也**不在这里猜身份**——首页与「我的」的身份一律等 /mp/me 返回。
-onLaunch(() => {
-  if (!hasToken()) {
-    uni.reLaunch({ url: LOGIN_PAGE })
+// 未登录时允许进入公开页。直接打开业务深链时回到访客首页。
+onLaunch((options) => {
+  if (options?.path && !hasToken() && !isPublicPage(options.path)) {
+    uni.reLaunch({ url: HOME_PAGE })
   }
 })
 </script>

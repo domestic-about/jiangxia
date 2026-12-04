@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { HomeTodo } from '@/api/verify'
 import { fetchHomeTodo } from '@/api/verify'
 import EntryGrid from '@/components/biz/EntryGrid.vue'
@@ -7,11 +7,13 @@ import TodoCard from '@/components/biz/TodoCard.vue'
 import IdentityBar from '@/components/ui/IdentityBar.vue'
 import LineIcon from '@/components/ui/LineIcon.vue'
 import LoadState from '@/components/ui/LoadState.vue'
+import { LEGAL_OPERATOR } from '@/config/legal'
 import type { EntryKey } from '@/pages/index/entries'
 import { entryTarget, entriesFor } from '@/pages/index/entries'
 import type { TodoItem } from '@/pages/index/todo'
 import { showTodo, todoAllClear, todoItems } from '@/pages/index/todo'
-import { LOGIN_PAGE, goPage } from '@/router/config'
+import { goPage } from '@/router/config'
+import { PUBLIC_FORM_PAGE, PUBLIC_FORMS, openLogin, publicForm } from '@/router/guest'
 import { useUserStore } from '@/store/user'
 import { normalizeIdentity } from '@/types/identity'
 import { UNBOUND_HINT, normalizeBindStatus, unitGroupWithStatus } from '@/utils/ext-profile'
@@ -43,6 +45,11 @@ const failed = ref(false)
 const todo = ref<HomeTodo | null>(null)
 const todoFailed = ref(false)
 
+watch(() => store.token, () => {
+  todo.value = null
+  todoFailed.value = false
+}, { flush: 'sync' })
+
 const identity = computed(() => normalizeIdentity(store.identity))
 const entries = computed<EntryKey[]>(() => entriesFor(store.identity))
 
@@ -67,6 +74,7 @@ const showUnboundHint = computed(() =>
 /** 拉一次 /mp/me；失败时给重试，但不猜身份 */
 async function refresh() {
   failed.value = false
+  if (!store.token) return
   try {
     await store.loadMe()
   }
@@ -77,14 +85,17 @@ async function refresh() {
 
 /** 取「待处理」各项的数（只给内部；失败只影响这一块） */
 async function loadTodo() {
-  if (!showTodo(store.identity)) {
+  const token = store.token
+  if (!token || !showTodo(store.identity)) {
     return
   }
   todoFailed.value = false
   try {
-    todo.value = await fetchHomeTodo()
+    const result = await fetchHomeTodo()
+    if (store.token === token) todo.value = result
   }
   catch {
+    if (store.token !== token) return
     todoFailed.value = true
     // 刷新失败时丢掉旧数：宁可显示「没能加载」，也不挂着一个可能已经过时的数
     todo.value = null
@@ -102,6 +113,11 @@ function onTodoPick(item: TodoItem) {
 }
 
 function onPick(key: EntryKey) {
+  if (!store.token) {
+    const form = publicForm(key)
+    if (form) goPage(`${PUBLIC_FORM_PAGE}?kind=${form}`)
+    return
+  }
   const target = entryTarget(store.identity, key)
   if (!target) {
     // 身份未知时点不到这里（宫格整体不渲染）；兜底给一句人话，别静默
@@ -112,7 +128,7 @@ function onPick(key: EntryKey) {
 }
 
 function goLogin() {
-  uni.reLaunch({ url: LOGIN_PAGE })
+  openLogin('account')
 }
 
 function retry() {
@@ -122,51 +138,90 @@ function retry() {
 
 <template>
   <view class="home">
-    <IdentityBar
-      :name="store.name"
-      :identity="identity"
-      :bind-status="store.ext?.bindStatus"
-      :secondary="identity === 'external' ? externalLine : ''"
-    />
+    <template v-if="!store.token">
+      <view class="lqg-card guest-home">
+        <text class="guest-home__org">{{ LEGAL_OPERATOR }}</text>
+        <text class="guest-home__title">样本送检指南</text>
+        <text>选择组织样本、类器官或石蜡包埋表单，查看填写项和送样说明。</text>
+      </view>
 
-    <!-- 外部档案未绑定：提示去补单位与组别（AUTH-GROUP-001） -->
-    <view v-if="showUnboundHint" class="lqg-note lqg-note--warn" @click="goPage('/pages/me/unit-group')">
-      <text>{{ UNBOUND_HINT }}</text>
-    </view>
+      <EntryGrid :entries="PUBLIC_FORMS" preview @pick="onPick" />
 
-    <LoadState v-if="store.loading && !store.me" state="loading" />
-
-    <template v-else-if="identity">
-      <!-- 内部：待处理（外部不渲染）；失败只影响这一块 -->
-      <TodoCard
-        v-if="todoVisible"
-        :state="todoState"
-        :items="todoList"
-        :all-clear="todoClear"
-        @pick="onTodoPick"
-        @retry="loadTodo"
-      />
-      <EntryGrid :entries="entries" @pick="onPick" />
-      <!-- 底部说明前置时钟图标（落地规范 §5.2），与宫格同一套线性图标 -->
-      <view class="lqg-note">
-        <LineIcon name="clock" :size="16" />
-        <text>填过的记录在「我的 · 历史编辑记录」里找回和修改</text>
+      <view class="lqg-card guest-home">
+        <text class="guest-home__title">送检流程</text>
+        <text>准备样本信息 → 填写并提交送检单 → 等待实验室核验 → 查看处理进度与质控结果</text>
+        <text>如需石蜡包埋，请先提交相应样本，以便在填写包埋送样单时关联。</text>
       </view>
     </template>
 
-    <!-- 身份缺失 / 为空 / 不认识：一个入口都不渲染（绝不默认当内部） -->
-    <view v-else class="lqg-state">
-      <text class="lqg-state__text">没能确认你的身份，请重新登录后再试</text>
-      <button class="home__btn" @click="failed ? retry() : goLogin()">
-        {{ failed ? '重新加载' : '去登录' }}
-      </button>
-    </view>
+    <template v-else>
+      <IdentityBar
+        :name="store.name"
+        :identity="identity"
+        :bind-status="store.ext?.bindStatus"
+        :secondary="identity === 'external' ? externalLine : ''"
+      />
+
+      <!-- 外部档案未绑定：提示去补单位与组别（AUTH-GROUP-001） -->
+      <view v-if="showUnboundHint" class="lqg-note lqg-note--warn" @click="goPage('/pages/me/unit-group')">
+        <text>{{ UNBOUND_HINT }}</text>
+      </view>
+
+      <LoadState v-if="store.loading && !store.me" state="loading" />
+
+      <template v-else-if="identity">
+        <!-- 内部：待处理（外部不渲染）；失败只影响这一块 -->
+        <TodoCard
+          v-if="todoVisible"
+          :state="todoState"
+          :items="todoList"
+          :all-clear="todoClear"
+          @pick="onTodoPick"
+          @retry="loadTodo"
+        />
+        <EntryGrid :entries="entries" @pick="onPick" />
+        <!-- 底部说明前置时钟图标（落地规范 §5.2），与宫格同一套线性图标 -->
+        <view class="lqg-note">
+          <LineIcon name="clock" :size="16" />
+          <text>填过的记录在「我的 · 历史编辑记录」里找回和修改</text>
+        </view>
+      </template>
+
+      <!-- 身份缺失 / 为空 / 不认识：一个入口都不渲染（绝不默认当内部） -->
+      <view v-else class="lqg-state">
+        <text class="lqg-state__text">没能确认你的身份，请重新登录后再试</text>
+        <button class="home__btn" @click="failed ? retry() : goLogin()">
+          {{ failed ? '重新加载' : '去登录' }}
+        </button>
+      </view>
+    </template>
   </view>
 </template>
 
 <style lang="scss" scoped>
 .home {
   padding-bottom: var(--lqg-sp-8);
+}
+
+.guest-home {
+  margin: var(--lqg-sp-5) var(--lqg-gutter);
+  display: flex;
+  flex-direction: column;
+  gap: var(--lqg-sp-3);
+  line-height: 1.6;
+  color: var(--lqg-ink-2);
+  font-size: var(--lqg-fs-body);
+}
+
+.guest-home__org {
+  color: var(--lqg-primary);
+  font-size: var(--lqg-fs-sm);
+}
+
+.guest-home__title {
+  color: var(--lqg-ink);
+  font-size: var(--lqg-fs-lg);
+  font-weight: var(--lqg-fw-semibold);
 }
 
 .home__btn {

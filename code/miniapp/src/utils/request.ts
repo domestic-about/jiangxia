@@ -3,10 +3,11 @@
 // 契约（doc/api-contract.md 通用段）：
 // - 请求头一律带 `Authorization: Bearer <token>` + `clientid: <clientId>`（缺 clientid → token 无效）
 // - 响应体是 `{code, msg, data}`，HTTP 状态码几乎恒为 200，**成败看 code**
-// - 业务码 401 → 清 token 跳登录页；其余非 200 → toast `msg`
+// - 已登录会话收到 401 时清除身份，私有页回访客首页。
 //
 // 小程序端 `uni.request` 的 statusCode 与业务 code 都可能表达 401，两条都要处理。
-import { LOGIN_PAGE } from '@/router/config'
+import { HOME_PAGE } from '@/router/config'
+import { isPublicPage } from '@/router/guest'
 import { TOKEN_KEY, clearToken, getToken } from '@/utils/auth'
 import { resolveBaseUrl } from '@/utils/baseUrl'
 
@@ -32,7 +33,7 @@ export interface RequestOptions {
   params?: Record<string, unknown>
   data?: unknown
   header?: Record<string, string>
-  /** 是否在 401 时自动跳登录页（登录接口自身传 false） */
+  /** 是否要求登录并处理会话失效（登录接口自身传 false） */
   redirectOnUnauthorized?: boolean
   /** 是否静默：true 时非 200 不弹 toast，由调用方自己处理 */
   silent?: boolean
@@ -43,9 +44,6 @@ export interface RequestOptions {
    */
   raw?: boolean
 }
-
-/** 是否正在跳登录页，避免并发请求弹多次 */
-let redirecting = false
 
 // 取出真正的请求根地址。
 // - 小程序 / App：直连 `VITE_SERVER_BASEURL`（真机调试时它是 LAN IP，见栈包 gotchas §6.6）
@@ -68,29 +66,17 @@ function buildQuery(params?: Record<string, unknown>): string {
   return pairs.length > 0 ? `?${pairs.join('&')}` : ''
 }
 
-/** 401 的统一处理：清 token + 跳登录页（带防抖，避免并发请求连着跳） */
-export function handleUnauthorized(): void {
+function handleUnauthorized(): void {
   clearToken()
-  if (redirecting) {
-    return
-  }
-  redirecting = true
   const pages = getCurrentPages()
-  const current = pages.length > 0 ? `/${pages[pages.length - 1].route}` : ''
-  if (current === LOGIN_PAGE) {
-    redirecting = false
-    return
+  const current = pages[pages.length - 1]?.route
+  if (current && !isPublicPage(current)) {
+    uni.reLaunch({ url: HOME_PAGE })
   }
-  uni.reLaunch({
-    url: LOGIN_PAGE,
-    complete: () => {
-      redirecting = false
-    },
-  })
 }
 
 // 发一个请求。成功时 resolve 业务 `data`；失败时 reject 一个 Error，
-// 并把 toast / 跳登录页这两件通用事做完。
+// 网络和业务错误可由请求层提示，会话失效时清理当前登录状态。
 export function request<T = unknown>(options: RequestOptions): Promise<T> {
   const {
     url,
@@ -105,6 +91,9 @@ export function request<T = unknown>(options: RequestOptions): Promise<T> {
 
   const finalUrl = `${resolveBaseUrl()}${url}${buildQuery(params)}`
   const token = getToken()
+  if (!token && redirectOnUnauthorized) {
+    return Promise.reject(new Error('请先登录'))
+  }
 
   const finalHeader: Record<string, string> = {
     'clientid': (import.meta.env.VITE_APP_CLIENT_ID as string) || '',
@@ -126,7 +115,7 @@ export function request<T = unknown>(options: RequestOptions): Promise<T> {
         const body = res.data as ApiResponse<T> | undefined
 
         if (statusCode === 401 || (body && body.code === 401)) {
-          if (redirectOnUnauthorized) {
+          if (redirectOnUnauthorized && token === getToken()) {
             handleUnauthorized()
           }
           reject(new Error((body && body.msg) || '登录状态已失效，请重新登录'))

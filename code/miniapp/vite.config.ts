@@ -12,7 +12,7 @@ import UniKuRoot from '@uni-ku/root'
 import dayjs from 'dayjs'
 import UnoCSS from 'unocss/vite'
 import AutoImport from 'unplugin-auto-import/vite'
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig, loadEnv, normalizePath } from 'vite'
 import ViteRestart from 'vite-plugin-restart'
 
 // 类器官送检小程序（unibest 底座，SYS-MP-001）
@@ -45,6 +45,15 @@ export default defineConfig(({ mode }) => {
     envDir: './env',
     base: VITE_APP_PUBLIC_BASE,
     plugins: [
+      !MOCK_LOGIN && {
+        name: 'strip-development-login',
+        enforce: 'pre',
+        transform(source, id) {
+          if (id !== normalizePath(path.resolve(process.cwd(), 'src/pages/login/index.vue'))) return
+          // Remove both the code and the view before the uni-app template compiler runs.
+          return source.replace(/^.*lqg-dev-login:start.*\n[\s\S]*?^.*lqg-dev-login:end.*\n/gm, '')
+        },
+      },
       UniLayouts(),
       UniPlatform(),
       UniManifest(),

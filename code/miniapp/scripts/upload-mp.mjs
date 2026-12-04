@@ -164,7 +164,7 @@ function artifactProblems(dir, url) {
     for (const n of readdirSync(d)) {
       const p = path.join(d, n)
       if (statSync(p).isDirectory()) walk(p)
-      else if (/\.(js|json|wxml)$/.test(n)) files.push(p)
+      else if (/\.(js|json|wxml|wxss)$/.test(n)) files.push(p)
     }
   }
   walk(dir)
@@ -173,7 +173,7 @@ function artifactProblems(dir, url) {
   for (const f of files) {
     const s = readFileSync(f, 'utf8')
     const rel = path.relative(dir, f)
-    if (/mock:|mock-openid-|1380000\d{4}/.test(s)) hits.mock.push(rel)
+    if (/mock:|mock-openid-|mock-seeds|login__mock|测试身份登录|1380000\d{4}/.test(s)) hits.mock.push(rel)
     if (/(?:https?:)?\/\/(?:127\.\d+\.\d+\.\d+|localhost|0\.0\.0\.0|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(?::\d+)?/.test(s)) hits.loopback.push(rel)
     if (url && s.includes(url)) hasBase = true
   }

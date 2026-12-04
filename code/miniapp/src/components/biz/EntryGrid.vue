@@ -9,6 +9,7 @@ import { presentationOf } from './entry-presentation'
 // - 外部 3 个 → 前两格一行，第三格 `.lqg-tile--full` 横向占满整行
 const props = defineProps<{
   entries: EntryKey[]
+  preview?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -32,8 +33,8 @@ function isFull(index: number): boolean {
 
 <template>
   <view class="lqg-sec">
-    <text class="lqg-sec__t">填写</text>
-    <text class="lqg-sec__x">点表新增一条</text>
+    <text class="lqg-sec__t">{{ preview ? '送检表单' : '填写' }}</text>
+    <text class="lqg-sec__x">{{ preview ? '点击查看空白表单' : '点表新增一条' }}</text>
   </view>
 
   <view class="lqg-grid">

@@ -10,6 +10,7 @@ type _LocationUrl =
   "/pages/doc/preview" |
   "/pages/docs/index" |
   "/pages/embed/form" |
+  "/pages/guide/form" |
   "/pages/history/index" |
   "/pages/ledger/index" |
   "/pages/legal/agreement" |
