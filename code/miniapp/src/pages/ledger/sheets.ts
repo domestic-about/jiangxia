@@ -147,7 +147,7 @@ const embedSheet: LedgerSheet = {
   key: 'embed',
   short: ENTRY_SHORT.embed,
   title: ENTRY_TITLE.embed,
-  searchPlaceholder: '搜石蜡块编号或内部编号',
+  searchPlaceholder: '搜石蜡块编号或样本编号',
   filters: [VERIFY_FILTER, STAIN_FILTER],
   fetch: (filters, pageNum, pageSize) => fetchEmbedLedgerRows(filters, pageNum, pageSize),
   frozenSub: row => embedLedgerSub(row),

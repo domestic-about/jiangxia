@@ -178,7 +178,8 @@ tables:
     common_fields: [audit]
     fields:
       - { name: id, type: id, nullable: false, comment: "主键" }
-      - { name: sample_id, type: id, nullable: false, comment: "FK→t_lqg_sample.id；模板的「样本编号」= 该样本的内部编号，读时带出不落库" }
+      - { name: sample_id, type: id, nullable: true, comment: "关联样本主档；内部手填样本编号时为空，外部记录始终关联样本" }
+      - { name: manual_sample_no, type: str, length: 64, nullable: true, comment: "内部人员手填的样本编号，与 sample_id 二选一；仅用于本条石蜡包埋记录（CR-20261209-37）" }
       - { name: submit_source, type: dict, length: 16, dict: lqg_submit_source, nullable: false, comment: "★ internal / external：提交当时按提交人身份落库（同样本主档）" }
       - { name: submitter_id, type: id, nullable: false, comment: "提交人 user_id（外部只能挂自己送检过的样本、只能改自己提交的）" }
       - { name: verify_status, type: dict, length: 16, dict: lqg_verify_status, nullable: false, default: "pending", comment: "★ pending / valid / invalid；内部录入直接 valid；外部提交先 pending，判有效时必须给石蜡块编号且所挂样本已有效" }

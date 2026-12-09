@@ -24,7 +24,7 @@ import java.io.Serial;
  * 没传（{@code null}）则不动。
  *
  * <p>FIX V02b（issue #147）：除身份与石蜡块编号外的 15 项整体上移到 {@link EmbedFillBo}
- * （工作台核验抽屉一并保存的 {@code fill} 也用它），本类只多 {@code id / sampleId / paraffinBlockNo} ——
+ * （工作台核验抽屉一并保存的 {@code fill} 也用它），本类只多 {@code id / sampleId / manualSampleNo / paraffinBlockNo} ——
  * 普通保存与核验时补填是同一个形状、同一份校验、同一组落库列（{@code EmbedFillWriter}）。
  *
  * @author EMBED-MODEL-001
@@ -43,6 +43,9 @@ public class EmbedSubmitBo extends EmbedFillBo {
 
     @Schema(description = "所挂样本 id")
     private Long sampleId;
+
+    @Schema(description = "手填样本编号（内部录入；与所挂样本 id 二选一，最多 64 字）")
+    private String manualSampleNo;
 
     @Schema(description = "石蜡块编号（内部新增必填、全库唯一；外部送样核验前为空）")
     private String paraffinBlockNo;

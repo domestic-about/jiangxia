@@ -85,11 +85,10 @@ public class EmbedService {
         if (bo == null) {
             throw new ServiceException("请求体不能为空");
         }
-        if (bo.getSampleId() == null) {
-            throw new ServiceException("缺少所挂样本 id");
-        }
-        // ① 样本必须已核验有效（内部录入）
-        Sample sample = requireValidSample(bo.getSampleId());
+        String manualSampleNo = trimToNull(bo.getManualSampleNo());
+        validateSampleReference(bo.getSampleId(), manualSampleNo, true);
+        // 选择主档时仍只允许关联已核验有效的样本。
+        Sample sample = bo.getSampleId() == null ? null : requireValidSample(bo.getSampleId());
         // ② 石蜡块编号必填 + 全库唯一
         String blockNo = EmbedBlockNoGuard.normalized(bo.getParaffinBlockNo());
         if (blockNo == null) {
@@ -112,6 +111,7 @@ public class EmbedService {
             Date now = new Date();
             Embed entity = new Embed();
             entity.setSampleId(bo.getSampleId());
+            entity.setManualSampleNo(manualSampleNo);
             entity.setReceiptKind(EmbedFillRules.normalizeReceiptKind(bo.getReceiptKind()));
             // 内部录入：来源 internal、状态直接 valid、提交人 = 核验人 = 当前用户
             entity.setSubmitSource("internal");
@@ -123,10 +123,14 @@ public class EmbedService {
             entity.setSampleType(trimToNull(bo.getSampleType()));
             entity.setOrganoidSourceType(trimToNull(bo.getOrganoidSourceType()));
             // 前两个工序时间从样本带出、可改（FLOW:F-EMBED-01.step1）
-            entity.setTissueReceiveTime(bo.getTissueReceiveTime() != null
-                ? bo.getTissueReceiveTime() : sample.getReceiveDate());
-            entity.setTissueProcessTime(bo.getTissueProcessTime() != null
-                ? bo.getTissueProcessTime() : toLocalDate(sample.getProcessTime()));
+            entity.setTissueReceiveTime(bo.getTissueReceiveTime());
+            entity.setTissueProcessTime(bo.getTissueProcessTime());
+            if (sample != null && entity.getTissueReceiveTime() == null) {
+                entity.setTissueReceiveTime(sample.getReceiveDate());
+            }
+            if (sample != null && entity.getTissueProcessTime() == null) {
+                entity.setTissueProcessTime(toLocalDate(sample.getProcessTime()));
+            }
             entity.setAgaroseEmbedTime(bo.getAgaroseEmbedTime());
             entity.setEmbedById(embedBy.id());
             entity.setEmbedBy(embedBy.name());
@@ -184,15 +188,14 @@ public class EmbedService {
                 .set(Embed::getUpdateBy, userId)
                 .set(Embed::getUpdateTime, new Date());
 
-            // 所挂样本：必填 —— 传了空值 → 400；传了且换了才校验（必须仍是已核验有效的样本）
-            if (body.has("sampleId")) {
-                if (bo.getSampleId() == null) {
-                    throw new ServiceException("所挂样本不能为空", 400);
+            if (body.has("sampleId") || body.has("manualSampleNo")) {
+                Long sampleId = body.has("sampleId") ? bo.getSampleId() : exists.getSampleId();
+                String manualNo = body.has("manualSampleNo") ? trimToNull(bo.getManualSampleNo()) : exists.getManualSampleNo();
+                validateSampleReference(sampleId, manualNo, "internal".equals(exists.getSubmitSource()));
+                if (sampleId != null && !sampleId.equals(exists.getSampleId())) {
+                    requireValidSample(sampleId);
                 }
-                if (!bo.getSampleId().equals(exists.getSampleId())) {
-                    requireValidSample(bo.getSampleId());
-                    patch.set(Embed::getSampleId, bo.getSampleId());
-                }
+                patch.set(Embed::getSampleId, sampleId).set(Embed::getManualSampleNo, manualNo);
             }
             // 石蜡块编号：必填、全库唯一（排除自己）—— 传了空值 → 400
             if (body.has("paraffinBlockNo")) {
@@ -255,6 +258,21 @@ public class EmbedService {
                 + sample.getVerifyStatus() + "）");
         }
         return sample;
+    }
+
+    private static void validateSampleReference(Long sampleId, String manualNo, boolean internalSubmission) {
+        if (manualNo != null && !internalSubmission) {
+            throw new ServiceException("外部提交的石蜡包埋记录必须关联样本", 400);
+        }
+        if (sampleId == null && manualNo == null) {
+            throw new ServiceException("请选择样本或填写样本编号", 400);
+        }
+        if (sampleId != null && manualNo != null) {
+            throw new ServiceException("请选择关联样本或手填编号其中一种", 400);
+        }
+        if (manualNo != null && manualNo.codePointCount(0, manualNo.length()) > 64) {
+            throw new ServiceException("手填样本编号最多 64 字", 400);
+        }
     }
 
     // ── 小工具 ───────────────────────────────────────────────────────────────

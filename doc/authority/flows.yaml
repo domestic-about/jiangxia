@@ -356,9 +356,9 @@ records:
       - id: FLOW:F-EMBED-01.step1
         label: 选样本建石蜡块
         actor: 内部人员(mp/admin)
-        action: 从有效样本里选一个（按内部编号搜）→ 填石蜡块编号（全库唯一）；样本类型、类器官来源类型手填；本条记录手选收样类别（组织 / 类器官），不由样本推断；收样时间、处理时间从样本带出可改（表单按手选类别显示前缀，切换类别不改日期；CR-20261117-33）
-        writes: [FIELD:t_lqg_embed.sample_id, FIELD:t_lqg_embed.paraffin_block_no, FIELD:t_lqg_embed.sample_type, FIELD:t_lqg_embed.organoid_source_type, FIELD:t_lqg_embed.receipt_kind, FIELD:t_lqg_embed.tissue_receive_time, FIELD:t_lqg_embed.tissue_process_time]
-        produces: 一条包埋记录，工序时间全空
+        action: 选择已核验有效的样本或手填样本编号 → 填石蜡块编号（全库唯一）；样本类型、类器官来源类型手填；本条记录手选收样类别（组织 / 类器官），不由样本推断；关联样本时收样时间、处理时间自动带出且可改；手填编号时日期可自行填写（CR-20261209-37）
+        writes: [FIELD:t_lqg_embed.sample_id, FIELD:t_lqg_embed.manual_sample_no, FIELD:t_lqg_embed.paraffin_block_no, FIELD:t_lqg_embed.sample_type, FIELD:t_lqg_embed.organoid_source_type, FIELD:t_lqg_embed.receipt_kind, FIELD:t_lqg_embed.tissue_receive_time, FIELD:t_lqg_embed.tissue_process_time]
+        produces: 一条包埋记录，可后续补填工序时间
       - id: FLOW:F-EMBED-01.step2
         label: 陆续补填工序时间
         actor: 内部人员(mp/admin)

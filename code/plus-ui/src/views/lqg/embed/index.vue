@@ -165,7 +165,7 @@
             >
               {{ scope.row.internalNo || scope.row.submitNo }}
             </el-link>
-            <span v-else class="lqg-embed__mono">—</span>
+            <span v-else class="lqg-embed__mono">{{ scope.row.manualSampleNo || '—' }}</span>
           </template>
         </el-table-column>
         <!-- 插入列「种属」：紧跟「样本编号」，所挂样本的种属（CR-20261009-18，与导出同一位置） -->
@@ -474,7 +474,7 @@ const openScopeSample = () => {
 
 /** 行上的「样本编号」点回样本（组织 → 样本记录信息表，类器官 → 类器官收样记录） */
 const openSample = (row: EmbedVO) => {
-  router.push(sampleOf(row.sampleKind, row.sampleId));
+  if (row.sampleId != null) router.push(sampleOf(row.sampleKind, row.sampleId));
 };
 
 /**

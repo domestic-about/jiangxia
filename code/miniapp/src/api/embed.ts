@@ -25,10 +25,11 @@ import { wasEdited } from '@/utils/edited'
  * 内部接口的行 / 详情（`EmbedVo`）：比对外那份（`ExtEmbedVo`）多内部编号、来源单位、
  * 备注、提交来源、经手人与「最后修改」（契约第 61 / 63 行）。
  *
- * ★ `internalNo` 是**所挂样本的**内部编号（读时带出、不落库）—— 模板 C 的「样本编号」就是它。
+ * `internalNo` 是表格显示的样本编号，来自所挂样本或本条包埋记录的手填值。
  */
 export interface EmbedDetail extends EmbedRow {
   receiptKind?: string | null
+  manualSampleNo?: string | null
   internalNo?: string | null
   sourceUnitName?: string | null
   /** 所挂样本的种属（内部详情读时带出，CR-20261009-18；外部详情没有这个键） */
@@ -86,6 +87,7 @@ export interface EmbedFormValue {
   receiptKind?: string
   /** 所挂样本 id（字符串形式，选项里给的就是字符串） */
   sampleId: string
+  manualSampleNo: string
   /** 选样本那一格显示什么（内部编号 / 送检单号）—— 只用于显示，不提交 */
   sampleLabel: string
   paraffinBlockNo: string
@@ -114,6 +116,7 @@ export interface EmbedFormValue {
 export function emptyEmbedForm(): EmbedFormValue {
   return {
     sampleId: '',
+    manualSampleNo: '',
     sampleLabel: '',
     receiptKind: '',
     paraffinBlockNo: '',
@@ -149,6 +152,7 @@ export function toEmbedFormValue(detail: Partial<EmbedDetail> | null | undefined
   }
   return {
     sampleId: str(detail.sampleId),
+    manualSampleNo: str(detail.manualSampleNo),
     // 选样本那一格的显示值：内部是内部编号，外部（VO 里根本没有这个键）落到送检单号
     sampleLabel: sampleLabelOf(detail),
     receiptKind: str(detail.receiptKind),
@@ -188,7 +192,7 @@ function dayOf(value: unknown): string {
  *   （外部的 VO 里**根本没有**内部编号这个键 —— REQ-AUTH-013 不让外部知道内部编号）。
  */
 function sampleLabelOf(detail: Partial<EmbedDetail>): string {
-  return str(detail.internalNo).trim() || str(detail.submitNo).trim()
+  return str(detail.manualSampleNo).trim() || str(detail.internalNo).trim() || str(detail.submitNo).trim()
 }
 
 /** 空白的 marker 行（点了「＋ 加一行」） */
@@ -212,7 +216,8 @@ function markersPayload(form: EmbedFormValue): Array<Record<string, unknown>> {
  */
 export function internalEmbedPayload(form: EmbedFormValue): Record<string, unknown> {
   return {
-    sampleId: form.sampleId,
+    sampleId: form.sampleId || null,
+    manualSampleNo: form.manualSampleNo.trim() || null,
     receiptKind: form.receiptKind || null,
     paraffinBlockNo: form.paraffinBlockNo.trim(),
     sampleType: form.sampleType.trim(),
@@ -382,7 +387,7 @@ export function fetchSampleTypeHints() {
 /**
  * 内部管理表格页 · 石蜡包埋工作表的取数（UI:mp.embed.list）。
  *
- * ★ 筛选是**该表自己的**三个：搜索（石蜡块编号 / 内部编号，后端 `keyword` 是「二选一命中」）、
+ * ★ 筛选是**该表自己的**三个：搜索（石蜡块编号 / 样本编号）、
  *   核验状态、染色（数组包含语义，后端 `stain`）。
  * ★ **不带** `sort=recent` / `mine`：带了这页就变成「有人经手过的」而不是全表
  *   （那两个参数是「历史编辑记录」的取数口，CR-20260918-07）。

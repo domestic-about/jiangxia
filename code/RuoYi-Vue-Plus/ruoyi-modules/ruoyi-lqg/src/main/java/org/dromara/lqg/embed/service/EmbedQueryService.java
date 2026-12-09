@@ -19,6 +19,7 @@ import org.dromara.lqg.embed.mapper.EmbedMapper;
 import org.dromara.lqg.embed.mapper.EmbedMarkerMapper;
 import org.dromara.lqg.sample.domain.Sample;
 import org.dromara.lqg.sample.mapper.SampleMapper;
+import org.dromara.lqg.sample.domain.bo.SampleQueryBo;
 import org.dromara.lqg.sample.query.SampleSpeciesFilter;
 import org.dromara.lqg.sample.service.SampleNameResolver;
 import org.springframework.stereotype.Service;
@@ -66,20 +67,13 @@ public class EmbedQueryService {
     /**
      * 列表（工作台 {@code GET /lqg/embed/list}）。
      *
-     * <p>★ {@code internalNo} 是<b>所挂样本的</b>列：先按编号查样本 id 集合、再 {@code in(sample_id)}；
-     * 空集合 → 直接回空页（别退化成「不过滤 = 全表」）。
+     * <p>{@code internalNo} 等值匹配关联主档的内部编号或本条记录的手填样本编号。
      */
     public TableDataInfo<EmbedVo> list(EmbedQueryBo query) {
         EmbedQueryBo q = query == null ? new EmbedQueryBo() : query;
         return DataPermissionHelper.ignore(() -> {
             Page<Embed> page = q.build();
-            List<Long> sampleIds = null;
-            if (StringUtils.isNotBlank(q.getInternalNo())) {
-                sampleIds = sampleIdsOfInternalNo(q.getInternalNo());
-                if (sampleIds.isEmpty()) {
-                    return emptyPage(page);
-                }
-            }
+            List<Long> sampleIds = StringUtils.isBlank(q.getInternalNo()) ? null : sampleIdsOfInternalNo(q.getInternalNo());
             LambdaQueryWrapper<Embed> wrapper = buildWrapper(q, sampleIds, keywordSampleIds(q), currentUserId());
             Page<Embed> result = embedMapper.selectPage(page, wrapper);
             List<EmbedVo> rows = assemble(result.getRecords());
@@ -178,13 +172,7 @@ public class EmbedQueryService {
     public List<EmbedVo> exportRows(EmbedQueryBo query) {
         EmbedQueryBo q = query == null ? new EmbedQueryBo() : query;
         return DataPermissionHelper.ignore(() -> {
-            List<Long> sampleIds = null;
-            if (StringUtils.isNotBlank(q.getInternalNo())) {
-                sampleIds = sampleIdsOfInternalNo(q.getInternalNo());
-                if (sampleIds.isEmpty()) {
-                    return List.of();
-                }
-            }
+            List<Long> sampleIds = StringUtils.isBlank(q.getInternalNo()) ? null : sampleIdsOfInternalNo(q.getInternalNo());
             List<EmbedVo> rows = assemble(embedMapper
                 .selectList(buildWrapper(q, sampleIds, keywordSampleIds(q), currentUserId())));
             Set<Long> missing = missingSampleIds(rows);
@@ -264,7 +252,6 @@ public class EmbedQueryService {
         LambdaQueryWrapper<Embed> wrapper = new LambdaQueryWrapper<Embed>()
             .like(StringUtils.isNotBlank(q.getParaffinBlockNo()), Embed::getParaffinBlockNo,
                 trim(q.getParaffinBlockNo()))
-            .in(sampleIds != null, Embed::getSampleId, sampleIds == null ? List.of() : sampleIds)
             .eq(q.getSampleId() != null, Embed::getSampleId, q.getSampleId())
             .ge(q.getSectionTimeBegin() != null, Embed::getSectionTime, q.getSectionTimeBegin())
             .le(q.getSectionTimeEnd() != null, Embed::getSectionTime, q.getSectionTimeEnd())
@@ -274,8 +261,19 @@ public class EmbedQueryService {
             .eq(StringUtils.isNotBlank(q.getVerifyStatus()), Embed::getVerifyStatus, trim(q.getVerifyStatus()))
             // 提交来源钉在已落库的列上（提交当时的快照），不按提交人当前角色现算
             .eq(StringUtils.isNotBlank(q.getSubmitSource()), Embed::getSubmitSource, trim(q.getSubmitSource()));
-        // 种属：所挂样本的列（CR-20261009-18），子查询筛，见 SampleSpeciesFilter
-        SampleSpeciesFilter.bySampleId(wrapper, q.getSpecies());
+        if (StringUtils.isNotBlank(q.getInternalNo())) {
+            wrapper.and(w -> {
+                w.eq(Embed::getManualSampleNo, trim(q.getInternalNo()));
+                if (sampleIds != null && !sampleIds.isEmpty()) {
+                    w.or().in(Embed::getSampleId, sampleIds);
+                }
+            });
+        }
+        if (SampleQueryBo.SPECIES_NONE.equals(trim(q.getSpecies()))) {
+            wrapper.and(w -> SampleSpeciesFilter.bySampleId(w, q.getSpecies()).or().isNull(Embed::getSampleId));
+        } else {
+            SampleSpeciesFilter.bySampleId(wrapper, q.getSpecies());
+        }
         // 按人（CR-20261012-22）：包埋人、操作人各一个，与操作人统计同一个口径
         PersonKey.apply(wrapper, Embed::getEmbedById, Embed::getEmbedBy, q.getEmbedByKey());
         PersonKey.apply(wrapper, Embed::getOperatorId, Embed::getOperatorName, q.getOperatorKey());
@@ -285,12 +283,12 @@ public class EmbedQueryService {
         String keyword = trim(q.getKeyword());
         if (StringUtils.isNotBlank(keyword)) {
             List<Long> hitSamples = keywordSampleIds == null ? List.of() : keywordSampleIds;
-            if (hitSamples.isEmpty()) {
-                wrapper.like(Embed::getParaffinBlockNo, keyword);
-            } else {
-                wrapper.and(w -> w.like(Embed::getParaffinBlockNo, keyword)
-                    .or().in(Embed::getSampleId, hitSamples));
-            }
+            wrapper.and(w -> {
+                w.like(Embed::getParaffinBlockNo, keyword).or().eq(Embed::getManualSampleNo, keyword);
+                if (!hitSamples.isEmpty()) {
+                    w.or().in(Embed::getSampleId, hitSamples);
+                }
+            });
         }
         // ★ 染色：数组包含，不是 LIKE '%HE%'。
         //   两侧补逗号、外层再加通配 —— 整串 = '%,HE,%'，精确等价于「逗号串里有一个元素 == HE」：
@@ -370,6 +368,8 @@ public class EmbedQueryService {
         EmbedVo vo = new EmbedVo();
         vo.setId(embed.getId());
         vo.setSampleId(embed.getSampleId());
+        vo.setManualSampleNo(embed.getManualSampleNo());
+        vo.setInternalNo(embed.getManualSampleNo());
         if (sample != null) {
             // ★ 模板的「样本编号」= 内部编号，读时带出、不落库
             vo.setInternalNo(sample.getInternalNo());
@@ -432,20 +432,13 @@ public class EmbedQueryService {
     /**
      * 搜索框（{@code keyword}）里「所挂样本内部编号」那一半命中的样本 id 集合。
      *
-     * <p>★ 与 {@code internalNo} 筛选同一个查法（等值），但语义不同：{@code internalNo} 是
-     * <b>只按内部编号</b>筛（命中不了就回空页），{@code keyword} 是<b>或</b>关系 ——
-     * 这一个半边落空时还有「石蜡块编号模糊」那一半，所以调用方拿到空集合时
-     * <b>不能</b>直接回空页（{@link #buildWrapper} 会退化成只按石蜡块编号 LIKE）。
+     * <p>有关键词时查关联样本的内部编号。主档编号未命中时仍可命中手填编号或石蜡块编号。
      */
     private List<Long> keywordSampleIds(EmbedQueryBo q) {
         if (q == null || StringUtils.isBlank(q.getKeyword())) {
             return null;
         }
         return sampleIdsOfInternalNo(q.getKeyword());
-    }
-
-    private static TableDataInfo<EmbedVo> emptyPage(Page<Embed> page) {
-        return TableDataInfo.build(new Page<EmbedVo>(page.getCurrent(), page.getSize(), 0L).setRecords(List.of()));
     }
 
     /**

@@ -293,7 +293,7 @@ class EmbedVerifyFillContractTest {
             submit.addAll(fields(k));
         }
         Set<String> expected = new LinkedHashSet<>(fillFields);
-        expected.addAll(List.of("id", "sampleId", "paraffinBlockNo"));
+        expected.addAll(List.of("id", "sampleId", "manualSampleNo", "paraffinBlockNo"));
         assertEquals(expected, submit, "普通保存与核验补填是同一个形状");
         // 外部送样两项的长度与外部提交接口（FIX V03）同一个数
         assertEquals(SubmitSegmentRules.MAX_EMBED_SAMPLE_TYPE, EmbedFillRules.MAX_SAMPLE_TYPE);

@@ -17,14 +17,20 @@ import WdPopup from 'wot-design-uni/components/wd-popup/wd-popup.vue'
 const props = withDefaults(defineProps<{
   /** 只读（页面算好的整页可写性） */
   disabled?: boolean
+  allowManual?: boolean
 }>(), {
   disabled: false,
+  allowManual: false,
 })
 
-const emit = defineEmits<{ (e: 'pick', sample: SampleRow): void }>()
+const emit = defineEmits<{
+  (e: 'pick', sample: SampleRow): void
+  (e: 'manual', sampleNo: string): void
+}>()
 
 const show = ref(false)
 const keyword = ref('')
+const manualNo = computed(() => keyword.value.trim())
 
 const pager = usePagedList<SampleRow>({
   fetchPage: (pageNum, pageSize) => fetchIntValidSamples(keyword.value, pageNum, pageSize),
@@ -68,20 +74,27 @@ function more() {
 }
 
 /** 页面点「选择样本」那一格时调它（持实例调 open —— 弹层开关不靠 prop） */
-function open() {
+function open(initialKeyword?: string) {
   if (props.disabled) {
     return
   }
+  if (initialKeyword !== undefined) keyword.value = initialKeyword
   show.value = true
   search()
 }
 
 function onKeyword(e: unknown) {
-  keyword.value = (e as { detail?: { value?: string } })?.detail?.value ?? ''
+  keyword.value = typeof e === 'string' ? e : ((e as { detail?: { value?: string } })?.detail?.value ?? '')
 }
 
 function pick(row: SampleRow) {
   emit('pick', row)
+  show.value = false
+}
+
+function pickManual() {
+  if (!props.allowManual || !manualNo.value || manualNo.value.length > 64) return
+  emit('manual', manualNo.value)
   show.value = false
 }
 
@@ -97,19 +110,24 @@ defineExpose({ open })
   >
     <view class="lqg-sheet sp">
       <view class="lqg-sheet__head">
-        <text class="sp__t">选择样本</text>
+        <text class="sp__t">{{ allowManual ? '样本编号' : '选择样本' }}</text>
         <text class="sp__x" @click="show = false">关闭</text>
       </view>
 
       <view class="lqg-filter__chip sp__search">
         <wd-input
           :model-value="keyword"
-          placeholder="搜内部编号"
+          :placeholder="allowManual ? '搜索或输入样本编号' : '搜内部编号'"
+          :maxlength="allowManual ? 64 : -1"
           no-border
           confirm-type="search"
           @update:model-value="onKeyword"
           @confirm="search"
         />
+      </view>
+
+      <view v-if="allowManual && manualNo" class="sp__manual" @click="pickManual">
+        使用手填编号「{{ manualNo }}」
       </view>
 
       <view v-if="loading" class="sp__tip">
@@ -159,6 +177,15 @@ defineExpose({ open })
 
 .sp__search {
   margin-top: var(--lqg-sp-5);
+}
+
+.sp__manual {
+  margin-top: var(--lqg-sp-3);
+  padding: var(--lqg-sp-4);
+  border-radius: var(--lqg-radius-ctl);
+  background: var(--lqg-primary-soft);
+  color: var(--lqg-primary);
+  overflow-wrap: anywhere;
 }
 
 .sp__list {

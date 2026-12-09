@@ -21,7 +21,7 @@ import java.util.Date;
  *       建块当天只有石蜡块编号（FLOW:F-EMBED-01.step2）。少一个或建成非空 → accept 1 红；</li>
  *   <li><b>{@code paraffinBlockNo} 可空</b>：外部提交的送样在核验前没有编号（FIELD:t_lqg_embed.paraffin_block_no），
  *       唯一性由部分唯一索引 {@code uk_embed_block_no WHERE del_flag='0'} 兜底；</li>
- *   <li><b>模板的「样本编号」不落库</b>：本表只有 {@code sampleId}，内部编号读时从样本主档带出
+ *   <li>模板的「样本编号」来自主档内部编号或本记录的手填编号
  *       （建成一列 {@code sample_no} 存字符串 → accept 1 的 counterfeit 点名它红）；</li>
  *   <li><b>marker 不在这张表上</b>：一个蜡块可测多个 marker → 单独一张 {@link EmbedMarker}
  *       （主表上多出 {@code markerName} / {@code expression} 两列 → accept 1 红）。</li>
@@ -44,6 +44,9 @@ public class Embed extends BaseEntity {
      * FK→t_lqg_sample.id（模板的「样本编号」= 该样本的 internal_no，读时带出、不落库）
      */
     private Long sampleId;
+
+    /** 内部人员直接录入的样本编号，使用此字段时没有样本主档关联。 */
+    private String manualSampleNo;
 
     /**
      * internal / external：提交当时按提交人身份落库（同样本主档，之后不随账号升降级而变）

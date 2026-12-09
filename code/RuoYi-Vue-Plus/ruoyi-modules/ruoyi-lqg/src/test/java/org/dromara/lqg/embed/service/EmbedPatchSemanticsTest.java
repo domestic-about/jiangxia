@@ -85,6 +85,32 @@ class EmbedPatchSemanticsTest {
         assertEquals(0, fake.updates.size(), "被拒之后一条 UPDATE 都没有");
     }
 
+    @Test
+    @DisplayName("内部录入可把关联样本换成手填编号，两个字段在同一次更新内切换")
+    void manualReferenceReplacesLinkedSample() throws Exception {
+        Fake fake = new Fake();
+        fake.service().update(parse("""
+            {"id":9000002001,"sampleId":null,"manualSampleNo":"  hli37  "}
+            """));
+        Map<String, Object> set = setValues(fake.updates.get(0));
+        assertEquals("hli37", set.get("manual_sample_no"));
+        assertTrue(set.containsKey("sample_id") && set.get("sample_id") == null);
+    }
+
+    @Test
+    @DisplayName("外部提交仍须关联样本，关联和手填同时提交也拒绝")
+    void invalidReferencesDoNotWrite() {
+        Fake fake = new Fake();
+        assertThrows(ServiceException.class, () -> fake.service().update(parse("""
+            {"id":9000002001,"manualSampleNo":"hli37"}
+            """)));
+        fake.source = "external";
+        assertThrows(ServiceException.class, () -> fake.service().update(parse("""
+            {"id":9000002001,"sampleId":null,"manualSampleNo":"hli37"}
+            """)));
+        assertTrue(fake.updates.isEmpty());
+    }
+
     // ── 夹具 ─────────────────────────────────────────────────────────────────
 
     private static PatchBody<EmbedSubmitBo> parse(String json) throws Exception {
@@ -105,6 +131,7 @@ class EmbedPatchSemanticsTest {
     private static final class Fake {
 
         final List<LambdaUpdateWrapper<?>> updates = new ArrayList<>();
+        String source = "internal";
 
         EmbedService service() {
             EmbedMapper embedMapper = (EmbedMapper) Proxy.newProxyInstance(getClass().getClassLoader(),
@@ -113,6 +140,7 @@ class EmbedPatchSemanticsTest {
                         Embed e = new Embed();
                         e.setId(ID);
                         e.setSampleId(9000001001L);
+                        e.setSubmitSource(source);
                         e.setVerifyStatus("valid");
                         e.setParaffinBlockNo("T-E01-1");
                         e.setSectionTime(LocalDate.of(2026, 9, 1));

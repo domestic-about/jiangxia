@@ -16,7 +16,7 @@ import java.util.List;
  *
  * <p>★ <b>两个「读时带出、不落库」的键</b>（ticket §2 / accept 2 第 1 段）：
  * <ul>
- *   <li>{@link #internalNo} —— 模板的「样本编号」= <b>所挂样本主档的内部编号</b>（本表只有 sampleId）；</li>
+ *   <li>{@link #internalNo} —— 模板的「样本编号」= 所挂样本的内部编号或本条包埋记录的手填编号；</li>
  *   <li>{@link #submitNo} —— <b>所挂样本的</b>送检单号（不是本表的，本表没有送检单号）；</li>
  *   <li>{@link #sampleVerifyStatus} —— 所挂样本的核验状态。工作台核验抽屉据此决定
  *       「判为有效」是否置灰（EMBED-WEB-001 的口径复述 4），所以它必须在行里。</li>
@@ -43,6 +43,9 @@ public class EmbedVo implements Serializable {
 
     @Schema(description = "所挂样本 id")
     private Long sampleId;
+
+    @Schema(description = "内部手填样本编号（未关联样本时使用）")
+    private String manualSampleNo;
 
     @Schema(description = "样本编号（读时带出=样本主档的 internal_no；待核验的外部样本为空）")
     private String internalNo;

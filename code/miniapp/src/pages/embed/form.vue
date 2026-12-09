@@ -99,7 +99,7 @@ const pickerValue = ref<number>(Date.now())
 // ★ wot-design-uni 1.14 的 `wd-datetime-picker` **没有 `visible` 这个 prop**（D2 r1 L2 S0-3）：
 //   面板开关是组件内部的 `popupShow`，对外只暴露 `open()` / `close()`。持实例、点字段时调 `open()`。
 const pickerRef = ref<{ open: () => void } | null>(null)
-const samplePickerRef = ref<{ open: () => void } | null>(null)
+const samplePickerRef = ref<{ open: (initialKeyword?: string) => void } | null>(null)
 const extPickerRef = ref<{ open: () => void } | null>(null)
 
 onLoad((options) => {
@@ -111,6 +111,7 @@ onLoad((options) => {
 
 const identity = computed(() => store.identity)
 const isInternal = computed(() => identity.value === 'internal')
+const canEnterSampleNo = computed(() => isInternal.value && (mode.value === 'new' || detail.value?.submitSource === 'internal'))
 /** 新增时这条记录就是「我」要建的；有详情时按后端行上的 `mine` */
 const mine = computed(() => (mode.value === 'new' ? true : detail.value?.mine === true))
 const verifyStatus = computed(() => detail.value?.verifyStatus ?? null)
@@ -285,7 +286,7 @@ function onPick(spec: EmbedFieldSpec) {
   }
   if (spec.control === 'select') {
     if (isInternal.value) {
-      samplePickerRef.value?.open()
+      samplePickerRef.value?.open(form.value.manualSampleNo)
     }
     else {
       extPickerRef.value?.open()
@@ -338,6 +339,7 @@ function formatMs(ms: number): string {
  */
 function onSamplePicked(sample: SampleLike) {
   form.value.sampleId = String(sample.id)
+  form.value.manualSampleNo = ''
   sampleSpecies.value = String(sample.species ?? '')
   form.value.sampleLabel = isInternal.value
     ? ([sample.internalNo, sample.submitNo].filter(Boolean).join(' · ') || '')
@@ -351,6 +353,14 @@ function onSamplePicked(sample: SampleLike) {
   if (!form.value.tissueProcessTime && sample.processTime) {
     form.value.tissueProcessTime = String(sample.processTime).slice(0, 10)
   }
+}
+
+function onManualSamplePicked(sampleNo: string) {
+  if (!editable.value || !canEnterSampleNo.value) return
+  form.value.sampleId = ''
+  form.value.manualSampleNo = sampleNo
+  form.value.sampleLabel = sampleNo
+  sampleSpecies.value = ''
 }
 
 /**
@@ -376,8 +386,8 @@ async function submit() {
   if (!editable.value || saving.value) {
     return
   }
-  if (!form.value.sampleId) {
-    uni.showToast({ title: '请选择样本', icon: 'none' })
+  if (!form.value.sampleId && !(canEnterSampleNo.value && form.value.manualSampleNo.trim())) {
+    uni.showToast({ title: canEnterSampleNo.value ? '请选择样本或填写样本编号' : '请选择样本', icon: 'none' })
     return
   }
   if (isInternal.value && mode.value === 'new' && !form.value.paraffinBlockNo.trim()) {
@@ -490,14 +500,14 @@ async function submit() {
 
             <FieldRow
               v-else
-              :label="spec.label"
+              :label="spec.key === 'sampleId' && canEnterSampleNo ? '样本编号' : spec.label"
               :control="spec.control"
               :readonly="!spec.editable"
               :required="spec.key === 'sampleId' || (isInternal && spec.key === 'paraffinBlockNo')" marker-side="after"
               :mono="spec.key === 'sampleId' || spec.key === 'paraffinBlockNo'"
               :maxlength="fieldMaxlength(spec.key)"
               :model-value="spec.key === 'sampleId' ? form.sampleLabel : fieldValue(spec.key)"
-              :placeholder="spec.key === 'sampleType' && hints.length ? `${hints[0]} 等` : undefined"
+              :placeholder="spec.key === 'sampleId' && canEnterSampleNo ? '请选择或填写' : spec.key === 'sampleType' && hints.length ? `${hints[0]} 等` : undefined"
               @update:model-value="(v: string) => setField(spec.key, v)"
               @pick="onPick(spec)"
             />
@@ -522,7 +532,7 @@ async function submit() {
       </button>
     </view>
 
-    <SamplePicker ref="samplePickerRef" :disabled="!editable" @pick="onSamplePicked" />
+    <SamplePicker ref="samplePickerRef" :disabled="!editable" :allow-manual="canEnterSampleNo" @pick="onSamplePicked" @manual="onManualSamplePicked" />
     <SamplePickerExt ref="extPickerRef" :disabled="!editable" @pick="onSamplePicked" />
 
     <!-- 包埋人 / 操作人：底部弹框从内部人员名单里选（CR-20261012-22；两栏共用一个面板） -->

@@ -30,33 +30,47 @@
         <el-form ref="formRef" :model="form" :rules="rules" label-width="180px">
           <el-row :gutter="12">
             <el-col :span="24">
-              <el-form-item :label="t('lqg.embed.drawer.sample')" prop="sampleId">
-                <!-- 新增时远程搜索（只列已核验有效的样本）；编辑 / 核验时锁定 -->
-                <el-select
-                  v-if="mode === 'create'"
-                  v-model="form.sampleId"
-                  remote
-                  filterable
-                  reserve-keyword
-                  :remote-method="searchSamples"
-                  :loading="sampleSearching"
-                  :placeholder="t('lqg.embed.drawer.samplePlaceholder')"
-                  class="lqg-embed-drawer__control"
-                  @change="handleSampleChange"
-                >
-                  <el-option v-for="s in sampleOptions" :key="String(s.id)" :label="sampleLabel(s)" :value="s.id" />
-                </el-select>
-                <span v-else>
-                  <span class="lqg-embed-drawer__mono">{{ form.internalNo || '—' }}</span>
-                  <span class="lqg-embed-drawer__muted"> · {{ form.submitNo || '—' }}</span>
-                  <span class="lqg-embed-drawer__muted"> · {{ t('lqg.embed.drawer.sampleLocked') }}</span>
-                </span>
+              <el-form-item
+                :label="t(manualEntry ? 'lqg.embed.drawer.manualSampleNo' : 'lqg.embed.drawer.sample')"
+                :prop="manualEntry ? 'manualSampleNo' : 'sampleId'"
+              >
+                <div class="w-full">
+                  <el-input
+                    v-if="manualEntry"
+                    v-model="form.manualSampleNo"
+                    :placeholder="t('lqg.embed.drawer.manualSamplePlaceholder')"
+                    maxlength="64"
+                    class="lqg-embed-drawer__control"
+                  />
+                  <el-select
+                    v-else-if="mode === 'create'"
+                    v-model="form.sampleId"
+                    remote
+                    filterable
+                    reserve-keyword
+                    :remote-method="searchSamples"
+                    :loading="sampleSearching"
+                    :placeholder="t('lqg.embed.drawer.samplePlaceholder')"
+                    class="lqg-embed-drawer__control"
+                    @change="handleSampleChange"
+                  >
+                    <el-option v-for="s in sampleOptions" :key="String(s.id)" :label="sampleLabel(s)" :value="s.id" />
+                  </el-select>
+                  <span v-else>
+                    <span class="lqg-embed-drawer__mono">{{ form.internalNo || '—' }}</span>
+                    <span class="lqg-embed-drawer__muted"> · {{ form.submitNo || '—' }}</span>
+                    <span class="lqg-embed-drawer__muted"> · {{ t('lqg.embed.drawer.sampleLocked') }}</span>
+                  </span>
+                  <el-button v-if="mode === 'create'" link type="primary" @click="manualEntry = !manualEntry">
+                    {{ t(manualEntry ? 'lqg.embed.drawer.switchToLinked' : 'lqg.embed.drawer.switchToManual') }}
+                  </el-button>
+                </div>
               </el-form-item>
             </el-col>
             <!-- 种属（CR-20261009-18）：是样本的属性，随所挂样本带出、这里不改（改在样本记录信息表 / 类器官收样记录） -->
             <el-col :span="12">
               <el-form-item :label="t('lqg.species.label')">
-                <span>{{ speciesText(form.species) }}</span>
+                <span>{{ speciesText(manualEntry ? null : form.species) }}</span>
                 <span class="lqg-embed-drawer__muted"> · {{ t('lqg.species.fromSample') }}</span>
               </el-form-item>
             </el-col>
@@ -303,6 +317,7 @@ const submitting = ref(false);
 const mode = ref<Mode>('create');
 const sampleSearching = ref(false);
 const sampleOptions = ref<SampleVO[]>([]);
+const manualEntry = ref(false);
 
 const formRef = ref<ElFormInstance>();
 const invalidRef = ref<ElFormInstance>();
@@ -310,6 +325,7 @@ const invalidRef = ref<ElFormInstance>();
 const emptyForm = (): EmbedForm & Partial<EmbedVO> => ({
   id: null,
   sampleId: null,
+  manualSampleNo: null,
   internalNo: null,
   submitNo: null,
   sampleVerifyStatus: null,
@@ -379,6 +395,7 @@ const sampleStatusText = computed(() => {
 
 const rules = computed<ElFormRules>(() => ({
   sampleId: mode.value === 'create' ? [{ required: true, message: t('lqg.embed.drawer.sampleRequired'), trigger: 'change' }] : [],
+  manualSampleNo: [{ required: true, whitespace: true, message: t('lqg.embed.drawer.manualSampleRequired'), trigger: 'blur' }],
   // 石蜡块编号：内部新增必填；核验判有效必填（提交前再断一次）
   paraffinBlockNo:
     mode.value === 'create' ? [{ required: true, message: t('lqg.embed.drawer.paraffinBlockNoRequired'), trigger: 'blur' }] : []
@@ -405,6 +422,7 @@ const userStore = useUserStore();
 
 const openAdd = async (presetSample?: SampleVO | null) => {
   mode.value = 'create';
+  manualEntry.value = false;
   form.value = emptyForm();
   // 操作人默认当前登录人（在内部人员名单里才带；包埋人不默认，谁包的选谁）—— 先带出来再打开，
   // 关闭前「有没有改动」的基线里要包含它
@@ -422,12 +440,14 @@ const openAdd = async (presetSample?: SampleVO | null) => {
 
 const open = async (row: EmbedVO) => {
   mode.value = isExternalPending(row) ? 'verify' : 'edit';
+  manualEntry.value = false;
   visible.value = true;
   loading.value = true;
   try {
     const res = await getEmbed(row.id);
     const detail = (res.data ?? row) as EmbedVO;
     form.value = { ...emptyForm(), ...detail };
+    manualEntry.value = mode.value === 'edit' && !detail.sampleId && !!detail.manualSampleNo;
     markers.value = (detail.markers ?? []).map((m) => ({ markerName: m.markerName ?? null, expression: m.expression ?? null }));
     if (markers.value.length === 0) {
       addMarker();
@@ -542,7 +562,8 @@ const fillPayload = (): EmbedFillForm => {
 
 /** 普通保存（POST / PUT /lqg/embed）的整份表单 = 所挂样本 + 石蜡块编号 + 补填段 */
 const payload = (): EmbedForm => ({
-  sampleId: form.value.sampleId ?? null,
+  sampleId: manualEntry.value ? null : (form.value.sampleId ?? null),
+  manualSampleNo: manualEntry.value ? (form.value.manualSampleNo?.trim() || null) : null,
   paraffinBlockNo: form.value.paraffinBlockNo ?? null,
   ...fillPayload()
 });

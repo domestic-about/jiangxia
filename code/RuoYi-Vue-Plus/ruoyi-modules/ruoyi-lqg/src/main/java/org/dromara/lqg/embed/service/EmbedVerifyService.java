@@ -142,14 +142,17 @@ public class EmbedVerifyService {
         if (blockNo == null) {
             throw new ServiceException("判有效必须填石蜡块编号");
         }
-        // 所挂样本必须已核验有效（否则导出的「样本编号」是空的 —— accept 4 第 1 段）
-        Sample sample = sampleMapper.selectById(embed.getSampleId());
-        if (sample == null) {
+        if (embed.getSampleId() != null) {
+            Sample sample = sampleMapper.selectById(embed.getSampleId());
+            if (sample == null) {
+                throw new ServiceException("所挂样本不存在（或已删除）");
+            }
+            if (!VerifyTransitions.VALID.equals(sample.getVerifyStatus())) {
+                throw new ServiceException("所挂样本还未核验有效（当前状态：" + sample.getVerifyStatus()
+                    + "），不能判为有效");
+            }
+        } else if (!"internal".equals(embed.getSubmitSource()) || StringUtils.isBlank(embed.getManualSampleNo())) {
             throw new ServiceException("所挂样本不存在（或已删除）");
-        }
-        if (!VerifyTransitions.VALID.equals(sample.getVerifyStatus())) {
-            throw new ServiceException("所挂样本还未核验有效（当前状态：" + sample.getVerifyStatus()
-                + "），不能判为有效");
         }
         blockNoGuard.requireUnique(blockNo, embed.getId());
         // 补填段（FIX V02b）：与普通保存同一份规则，校验完才写库

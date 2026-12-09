@@ -28,7 +28,7 @@ import java.io.Serializable;
  *
  * <p>★ <b>所有值都在 Java 里拼好再落格</b>（不用 {@code ExcelDictConvert}）：
  * <ul>
- *   <li>「样本编号」= {@code EmbedVo.internalNo} = <b>所挂样本的内部编号</b>（读时带出，本表只有 sample_id）；</li>
+ *   <li>「样本编号」= {@code EmbedVo.internalNo} = 所挂样本的内部编号或本条包埋记录的手填编号；</li>
  *   <li>染色 = 中文标签、顿号连接（{@code HE染色、IHC染色}）；「其他」= {@code 其他（Masson）}；「无染色」= {@code 无染色}；</li>
  *   <li>mark 的表达情况 = {@code Ki67：强表达；CK19：阴性}（全角冒号 + 中文分号；没有名称的只写表达）；</li>
  *   <li>日期 = {@code yyyy-MM-dd}（值本身是 {@code LocalDate}，走 {@code toString()} 就是它）。</li>

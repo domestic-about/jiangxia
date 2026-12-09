@@ -11,8 +11,8 @@ import { AxiosPromise } from 'axios';
 //         —— 菜单 5310-5317（V202609231110），一起授给 101（lqg_admin）与 102（lqg_internal）。
 //
 // ★ 三个「语义最容易做反」的点，前端这一层必须跟着后端一起记：
-//   1) 行里的 internalNo / submitNo / sampleVerifyStatus 都是**所挂样本**的（读时带出），
-//      本表只有 sampleId —— 列表的「样本编号」列就是 internalNo。
+//   1) 样本关联存在时，internalNo / submitNo / sampleVerifyStatus 来自所挂样本。
+//      手填时 internalNo 用本条编号，供列表显示与导出。
 //   2) updateTime 为 null ⇔ 这一行**从没被改过**（SAMPLE-MP-001 起的跨票语义）。
 //      抽屉顶部的「最后修改」小字要显式处理，别渲染成「0」或「Invalid Date」。
 //   3) 核验抽屉的「判为有效并保存」在**所挂样本还没核验有效**时要置灰并写明原因
@@ -35,8 +35,9 @@ export interface EmbedMarkerVO {
 /** 石蜡包埋行（GET /lqg/embed/list 的 rows[]） */
 export interface EmbedVO {
   id: string | number;
-  sampleId: string | number;
-  /** ★ 所挂样本的内部编号（模板的「样本编号」列；待核验的外部样本为空） */
+  sampleId: string | number | null;
+  manualSampleNo?: string | null;
+  /** ★ 手填编号或所挂样本的内部编号（模板的「样本编号」列；待核验的外部样本为空） */
   internalNo?: string | null;
   /** ★ 所挂样本的送检单号 */
   submitNo?: string | null;
@@ -151,6 +152,7 @@ export interface EmbedFillForm {
 export interface EmbedForm extends EmbedFillForm {
   id?: string | number | null;
   sampleId?: string | number | null;
+  manualSampleNo?: string | null;
   paraffinBlockNo?: string | null;
 }
 
