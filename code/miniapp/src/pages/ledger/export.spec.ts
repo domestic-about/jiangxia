@@ -54,9 +54,9 @@ describe('exportUrl(sheet, filters)', () => {
       .toBe('/mp/int/export/cryo?overdueOnly=true')
   })
 
-  it('冻存表不读验证状态 / 搜索框（表格页那一张本来就没有这两个筛选）', () => {
+  it('冻存表按样本编号导出，忽略核验状态', () => {
     expect(exportUrl('cryo', { keyword: 'T-hli01', verifyStatus: 'pending' }))
-      .toBe('/mp/int/export/cryo')
+      .toBe('/mp/int/export/cryo?internalNo=T-hli01')
   })
 
   it('前缀就一处：四张表都在 /mp/int/export/ 下（契约第 55 行）', () => {

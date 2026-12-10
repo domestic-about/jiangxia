@@ -286,6 +286,10 @@ defineExpose({ open })
 
         <!-- 全部字段：甲方模板的先后（冻存时间 … 备注），再是代数、当前剩余 -->
         <view class="cbs__fields">
+          <view v-if="row?.internalNo" class="cbs__field">
+            <text class="cbs__label">样本编号</text>
+            <text class="cbs__value">{{ row.internalNo }}</text>
+          </view>
           <view v-for="item in fields" :key="item.key" class="cbs__field">
             <text class="cbs__label">{{ item.label }}</text>
             <text class="cbs__value">{{ item.value }}</text>

@@ -414,7 +414,7 @@ records:
     title: 冻存建批、超期提醒与转液氮
     status: active
     body: |
-      -80 冻存模板的一行 = 一个冻存批次，必须挂到一个样本上并记代数。暂存在 -80 的批次满 14 天还没转液氮就进提醒清单，
+      -80 冻存模板的一行 = 一个冻存批次，关联样本或手填样本编号，并记代数。暂存在 -80 的批次满 14 天还没转液氮就进提醒清单，
       登记了转液氮时间和位置就出清单。提醒只在系统内（工作台首页待办、冻存列表置顶高亮——工作台与小程序「我的 → 内部管理」的冻存表格页）。
       小程序首页顶部的「-80 超期」数字 2026-09-17 晚随首页数字一起去掉（CR-20260917-05）；2026-09-24 甲方要求内部人员的小程序首页也提醒（第 17 行），
       内部首页「待处理」里重新有「-80 超期未转液氮」一项，与工作台首页同一个数（CR-20260924-10）。
@@ -423,8 +423,8 @@ records:
       - id: FLOW:F-CRYO-01.step1
         label: 新建冻存批次
         actor: 内部人员(mp/admin)
-        action: 选样本 → 冻存样品名称（用「内部编号-」预填，手改）、代数（P+数字）、传代周期（选填，每 X 天，手动填正整数）、冻存时间、数量、密度、是否暂存 -80、冻存人；选「否」时必须填液氮储存位置
-        writes: [FIELD:t_lqg_cryo_batch.sample_id, FIELD:t_lqg_cryo_batch.cryo_name, FIELD:t_lqg_cryo_batch.passage, FIELD:t_lqg_cryo_batch.passage_cycle_days, FIELD:t_lqg_cryo_batch.freeze_time, FIELD:t_lqg_cryo_batch.init_qty, FIELD:t_lqg_cryo_batch.density, FIELD:t_lqg_cryo_batch.in_minus80, FIELD:t_lqg_cryo_batch.frozen_by, FIELD:t_lqg_cryo_batch.frozen_by_id, FIELD:t_lqg_cryo_batch.ln2_location, FIELD:t_lqg_cryo_batch.remark]
+        action: 选择已核验有效的样本或手填样本编号 → 冻存样品名称（小程序可按「编号-」预填，手改）、代数（P+数字）、传代周期（选填，每 X 天，手动填正整数）、冻存时间、数量、密度、是否暂存 -80、冻存人；选「否」时必须填液氮储存位置
+        writes: [FIELD:t_lqg_cryo_batch.sample_id, FIELD:t_lqg_cryo_batch.manual_sample_no, FIELD:t_lqg_cryo_batch.cryo_name, FIELD:t_lqg_cryo_batch.passage, FIELD:t_lqg_cryo_batch.passage_cycle_days, FIELD:t_lqg_cryo_batch.freeze_time, FIELD:t_lqg_cryo_batch.init_qty, FIELD:t_lqg_cryo_batch.density, FIELD:t_lqg_cryo_batch.in_minus80, FIELD:t_lqg_cryo_batch.frozen_by, FIELD:t_lqg_cryo_batch.frozen_by_id, FIELD:t_lqg_cryo_batch.ln2_location, FIELD:t_lqg_cryo_batch.remark]
         produces: 批次建立，剩余 = 初始支数；同一样本可有多条不同代数的批次。之后批次的每一项都可以改（含初始支数，校验见 FLOW:F-CRYO-02.step5）
       - id: FLOW:F-CRYO-01.step2
         label: 计算超期清单

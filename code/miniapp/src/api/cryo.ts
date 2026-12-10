@@ -32,6 +32,7 @@ import { wasEdited } from '@/utils/edited'
  */
 export interface CryoBatchRow extends LedgerRow {
   sampleId?: string | number | null
+  manualSampleNo?: string | null
   cryoName?: string | null
   passage?: string | null
   /** 传代周期：每 X 天，选填 */
@@ -73,6 +74,7 @@ export interface CryoBatchRow extends LedgerRow {
 export interface CryoFormValue {
   /** 所挂样本 id（字符串形式） */
   sampleId: string
+  manualSampleNo: string
   /** 选样本那一格显示什么（内部编号 · 送检单号）—— 只用于显示，不提交 */
   sampleLabel: string
   cryoName: string
@@ -98,6 +100,7 @@ export interface CryoFormValue {
 export function emptyCryoForm(): CryoFormValue {
   return {
     sampleId: '',
+    manualSampleNo: '',
     sampleLabel: '',
     cryoName: '',
     passage: '',
@@ -132,7 +135,8 @@ export function toCryoFormValue(detail: Partial<CryoBatchRow> | null | undefined
   }
   return {
     sampleId: str(detail.sampleId),
-    sampleLabel: [str(detail.internalNo), str(detail.submitNo)].filter(Boolean).join(' · '),
+    manualSampleNo: str(detail.manualSampleNo),
+    sampleLabel: str(detail.manualSampleNo) || [str(detail.internalNo), str(detail.submitNo)].filter(Boolean).join(' · '),
     cryoName: str(detail.cryoName),
     passage: str(detail.passage),
     passageCycleDays: str(detail.passageCycleDays),
@@ -160,6 +164,7 @@ export function toCryoFormValue(detail: Partial<CryoBatchRow> | null | undefined
 export function cryoPayload(form: CryoFormValue): Record<string, unknown> {
   return {
     sampleId: form.sampleId || null,
+    manualSampleNo: form.manualSampleNo.trim() || null,
     cryoName: form.cryoName.trim(),
     passage: form.passage.trim(),
     passageCycleDays: form.passageCycleDays.trim() === '' ? null : Number(form.passageCycleDays),
@@ -187,8 +192,8 @@ export function cryoPatch(id: string | number, form: CryoFormValue): Record<stri
  * ★ 返回 `''` 表示可以提交；支数是否会让某一步为负**由后端判**（前端不写第二份判据）。
  */
 export function cryoFormProblem(form: CryoFormValue): string {
-  if (!form.sampleId) {
-    return '请选择样本'
+  if (!form.sampleId && !form.manualSampleNo.trim()) {
+    return '请选择样本或填写样本编号'
   }
   if (!form.cryoName.trim()) {
     return '请填冻存样品名称'
@@ -237,6 +242,7 @@ export function fetchCryoLedgerRows(filters: LedgerFilters, pageNum = 1, pageSiz
       overdueOnly: filters.cryoView === 'overdue' ? true : undefined,
       location: filters.cryoView === 'ln2' ? 'ln2' : undefined,
       emptiedOnly: filters.cryoView === 'emptied' ? true : undefined,
+      internalNo: filters.keyword?.trim() || undefined,
       species: filters.species || undefined,
       pageNum,
       pageSize,

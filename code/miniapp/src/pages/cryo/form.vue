@@ -69,7 +69,7 @@ const pickerValue = ref<number>(Date.now())
 /** 日期面板这次给哪一格选：冻存时间 / 转移至液氮时间（两格共用一个面板） */
 const pickerField = ref<'freezeTime' | 'toLn2Time'>('freezeTime')
 const pickerRef = ref<{ open: () => void } | null>(null)
-const samplePickerRef = ref<{ open: () => void } | null>(null)
+const samplePickerRef = ref<{ open: (initialKeyword?: string) => void } | null>(null)
 /** 冻存人：从内部人员名单里选（CR-20261012-22） */
 const staffSheetRef = ref<{ open: () => void } | null>(null)
 
@@ -192,23 +192,32 @@ function onFrozenByPicked(person: PersonValue) {
 
 function onSamplePicked(sample: SampleRow) {
   form.value.sampleId = String(sample.id)
+  form.value.manualSampleNo = ''
   sampleSpecies.value = String(sample.species ?? '')
   form.value.sampleLabel = [String(sample.internalNo || ''), String(sample.submitNo || '')]
     .filter(Boolean)
     .join(' · ')
-  if (!form.value.cryoName.trim()) {
-    const internalNo = String(sample.internalNo || '').trim()
-    if (internalNo) {
-      form.value.cryoName = `${internalNo}-`
-    }
-  }
+  prefillCryoName(String(sample.internalNo || '').trim())
+}
+
+function onManualSamplePicked(sampleNo: string) {
+  if (!editable.value) return
+  form.value.sampleId = ''
+  form.value.manualSampleNo = sampleNo
+  form.value.sampleLabel = sampleNo
+  sampleSpecies.value = ''
+  prefillCryoName(sampleNo)
+}
+
+function prefillCryoName(sampleNo: string) {
+  if (sampleNo && !form.value.cryoName.trim()) form.value.cryoName = `${sampleNo}-`
 }
 
 function openSamplePicker() {
   if (!editable.value) {
     return
   }
-  samplePickerRef.value?.open()
+  samplePickerRef.value?.open(form.value.manualSampleNo)
 }
 
 /** 日期控件的输入值是毫秒时间戳 */
@@ -337,13 +346,13 @@ async function submit() {
            模板没有的「代数」放在最后。「选择样本」是挂样本用的，放在最前（选了才能预填样品名称）。 -->
       <view class="cryo__group">
         <FieldRow
-          label="选择样本"
+          label="样本编号"
           control="select"
           required
           mono
           :readonly="!editable"
           :model-value="form.sampleLabel"
-          placeholder="选有效样本"
+          placeholder="请选择或填写"
           @pick="openSamplePicker"
         />
         <!-- 种属（CR-20261009-18）：是样本的属性，选了样本就带出来；这里只读 -->
@@ -490,7 +499,7 @@ async function submit() {
       </button>
     </view>
 
-    <SamplePicker ref="samplePickerRef" :disabled="!editable" @pick="onSamplePicked" />
+    <SamplePicker ref="samplePickerRef" :disabled="!editable" allow-manual @pick="onSamplePicked" @manual="onManualSamplePicked" />
 
     <!-- 冻存人：底部弹框从内部人员名单里选（CR-20261012-22） -->
     <StaffSheet

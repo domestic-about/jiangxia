@@ -125,6 +125,28 @@ class CryoBatchPatchSemanticsTest {
         assertTrue(fake.updates.isEmpty(), "非法天数必须在写入前拒绝");
     }
 
+    @Test
+    void manualSampleNumberCreatesAndCanReplaceLinkedSample() throws Exception {
+        Fake fake = new Fake();
+        fake.service().create(parse("""
+            {"manualSampleNo":" hli37 ","cryoName":"冻存批次","passage":"P3",
+             "freezeTime":"2026-12-10","initQty":5,"inMinus80":"Y"}
+            """).value());
+        assertEquals(null, fake.inserts.get(0).getSampleId());
+        assertEquals("hli37", fake.inserts.get(0).getManualSampleNo());
+
+        fake.service().update(parse("""
+            {"id":9000003003,"sampleId":null,"manualSampleNo":" hli37 "}
+            """));
+        Map<String, Object> values = setValues(fake.updates.get(0));
+        assertTrue(values.containsKey("sample_id") && values.get("sample_id") == null);
+        assertEquals("hli37", values.get("manual_sample_no"));
+        assertThrows(ServiceException.class, () -> fake.service().update(parse("""
+            {"id":9000003003,"manualSampleNo":"hli37"}
+            """)));
+        assertEquals(1, fake.updates.size());
+    }
+
     private static PatchBody<CryoBatchSubmitBo> parse(String json) throws Exception {
         return PatchBody.parse(MAPPER, MAPPER.readTree(json), CryoBatchSubmitBo.class);
     }

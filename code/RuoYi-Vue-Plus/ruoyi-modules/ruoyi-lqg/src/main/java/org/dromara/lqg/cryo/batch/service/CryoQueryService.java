@@ -20,6 +20,7 @@ import org.dromara.lqg.cryo.batch.mapper.CryoFlowMapper;
 import org.dromara.lqg.cryo.remind.service.CryoOverdueService;
 import org.dromara.lqg.cryo.remind.sql.CryoOverdueSqlProvider;
 import org.dromara.lqg.sample.domain.Sample;
+import org.dromara.lqg.sample.domain.bo.SampleQueryBo;
 import org.dromara.lqg.sample.mapper.SampleMapper;
 import org.dromara.lqg.auth.staff.directory.PersonKey;
 import org.dromara.lqg.sample.query.SampleSpeciesFilter;
@@ -90,8 +91,7 @@ public class CryoQueryService {
     /**
      * 列表（工作台 {@code GET /lqg/cryo/batch/list}）。
      *
-     * <p>★ {@code internalNo} 是<b>所挂样本的</b>列：先按编号查样本 id 集合、再
-     * {@code in(sample_id)}；空集合 → 直接回空页（别退化成「不过滤 = 全表」）。
+     * <p>{@code internalNo} 等值匹配关联样本的内部编号或本批次的手填编号。
      *
      * <p>★ 阈值在这里<b>读一次</b>（每个请求一次，不是每个 JVM 一次），随行装配、排序、
      * {@code overdueOnly} 三处使用 —— 甲方在工作台把 {@code lqg.cryo.overdue-days} 改完，
@@ -113,13 +113,7 @@ public class CryoQueryService {
             //   `SELECT COUNT(*) FROM (原 SQL) TOTAL` —— 子查询里带 ORDER BY 是合法的，
             //   阈值仍然是绑定参数、语义不变（只是多套一层，本表是分页小表）。
             page.setOptimizeCountSql(false);
-            List<Long> sampleIds = null;
-            if (StringUtils.isNotBlank(q.getInternalNo())) {
-                sampleIds = sampleIdsOfInternalNo(q.getInternalNo());
-                if (sampleIds.isEmpty()) {
-                    return emptyPage(page);
-                }
-            }
+            List<Long> sampleIds = StringUtils.isBlank(q.getInternalNo()) ? null : sampleIdsOfInternalNo(q.getInternalNo());
             Page<CryoBatch> result = cryoBatchMapper.selectPage(page, buildWrapper(q, sampleIds, currentUserId(), days));
             List<CryoBatchVo> rows = assemble(result.getRecords(), days);
             CryoBatchPageVo out = new CryoBatchPageVo();
@@ -140,10 +134,7 @@ public class CryoQueryService {
      * {@code remainingQty} 口径逐条一致 —— 「带筛选导出只出筛选结果」靠它，
      * 而不是在导出侧再写一份 WHERE（另写一份就是两处口径打架）。
      *
-     * <p>★ <b>行数 = 未删批次数，且所挂样本未删</b>（accept 1 最后一段：直连库
-     * {@code JOIN t_lqg_sample s ON s.id = b.sample_id AND s.del_flag='0'} 的 count）：
-     * 批次自身的软删由实体 {@code @TableLogic} 兜住；所挂样本软删的行由
-     * {@link #missingSampleIds} 剔掉（{@code CryoBatchVo.internalNo} 为 null 就说明样本查不到）。
+     * <p>导出手填的批次与关联有效主档的批次，其中已删除的批次或所挂主档会被排除。
      *
      * <p>★ 导出**不**受 {@code mine} 收窄影响：那是小程序「只看我提交的」的开关，
      * 工作台导出按当前筛选走。
@@ -152,13 +143,7 @@ public class CryoQueryService {
         CryoQueryBo q = query == null ? new CryoQueryBo() : query;
         int days = cryoOverdueService.days();
         return DataPermissionHelper.ignore(() -> {
-            List<Long> sampleIds = null;
-            if (StringUtils.isNotBlank(q.getInternalNo())) {
-                sampleIds = sampleIdsOfInternalNo(q.getInternalNo());
-                if (sampleIds.isEmpty()) {
-                    return List.of();
-                }
-            }
+            List<Long> sampleIds = StringUtils.isBlank(q.getInternalNo()) ? null : sampleIdsOfInternalNo(q.getInternalNo());
             List<CryoBatchVo> rows = assemble(cryoBatchMapper.selectList(
                 buildWrapper(q, sampleIds, currentUserId(), days)), days);
             Set<Long> missing = missingSampleIds(rows);
@@ -300,12 +285,22 @@ public class CryoQueryService {
     static void applyFilters(LambdaQueryWrapper<CryoBatch> wrapper, CryoQueryBo q, List<Long> sampleIds,
                              Long me, int days) {
         wrapper.like(StringUtils.isNotBlank(q.getCryoName()), CryoBatch::getCryoName, trim(q.getCryoName()))
-            .in(sampleIds != null, CryoBatch::getSampleId, sampleIds == null ? List.of() : sampleIds)
             .eq(q.getSampleId() != null, CryoBatch::getSampleId, q.getSampleId())
             .ge(q.getFreezeTimeBegin() != null, CryoBatch::getFreezeTime, q.getFreezeTimeBegin())
             .le(q.getFreezeTimeEnd() != null, CryoBatch::getFreezeTime, q.getFreezeTimeEnd());
-        // 种属：所挂样本的列（CR-20261009-18），子查询筛，见 SampleSpeciesFilter
-        SampleSpeciesFilter.bySampleId(wrapper, q.getSpecies());
+        if (StringUtils.isNotBlank(q.getInternalNo())) {
+            wrapper.and(w -> {
+                w.eq(CryoBatch::getManualSampleNo, trim(q.getInternalNo()));
+                if (sampleIds != null && !sampleIds.isEmpty()) {
+                    w.or().in(CryoBatch::getSampleId, sampleIds);
+                }
+            });
+        }
+        if (SampleQueryBo.SPECIES_NONE.equals(trim(q.getSpecies()))) {
+            wrapper.and(w -> SampleSpeciesFilter.bySampleId(w, q.getSpecies()).or().isNull(CryoBatch::getSampleId));
+        } else {
+            SampleSpeciesFilter.bySampleId(wrapper, q.getSpecies());
+        }
         // 按人（CR-20261012-22）：冻存人，与操作人统计同一个口径
         PersonKey.apply(wrapper, CryoBatch::getFrozenById, CryoBatch::getFrozenBy, q.getFrozenByKey());
         // ★ 位置筛选与行上的 location **同源判据**（CryoBalanceChecker.locationOf）：
@@ -462,6 +457,8 @@ public class CryoQueryService {
         CryoBatchVo vo = new CryoBatchVo();
         vo.setId(batch.getId());
         vo.setSampleId(batch.getSampleId());
+        vo.setManualSampleNo(batch.getManualSampleNo());
+        vo.setInternalNo(sample == null ? batch.getManualSampleNo() : sample.getInternalNo());
         vo.setCryoName(batch.getCryoName());
         vo.setPassage(batch.getPassage());
         vo.setPassageCycleDays(batch.getPassageCycleDays());
@@ -487,8 +484,6 @@ public class CryoQueryService {
         // 冻存到今天几天（小程序批次详情「-80℃ 暂存 · 冻存 N 天」）：与 overdueDays 同一个 today
         vo.setFrozenDays(frozenDaysOf(batch.getFreezeTime(), today));
         if (sample != null) {
-            // ★ 读时从样本主档带出（本表只有 sample_id）
-            vo.setInternalNo(sample.getInternalNo());
             vo.setSubmitNo(sample.getSubmitNo());
             vo.setSourceUnitName(sample.getSourceUnitName());
             vo.setSpecies(sample.getSpecies());
@@ -530,7 +525,7 @@ public class CryoQueryService {
     }
 
     /**
-     * 按内部编号找样本 id（软删的样本查不到；查不到 → 空集合，调用方回空页）。
+     * 按内部编号找未软删的样本 id。
      */
     private List<Long> sampleIdsOfInternalNo(String internalNo) {
         return sampleMapper.selectList(new LambdaQueryWrapper<Sample>()
@@ -539,19 +534,6 @@ public class CryoQueryService {
             .stream().map(Sample::getId).filter(Objects::nonNull).toList();
     }
 
-    /**
-     * 空页（{@code internalNo} 命中的样本 id 集合为空时）：{@code rows} 空、{@code total} 0，
-     * <b>页签计数照给</b>（它是整表口径，与本次筛选无关）。
-     */
-    private CryoBatchPageVo emptyPage(Page<CryoBatch> page) {
-        CryoBatchPageVo out = new CryoBatchPageVo();
-        out.setCode(HttpStatus.HTTP_OK);
-        out.setMsg("查询成功");
-        out.setRows(List.of());
-        out.setTotal(0L);
-        out.setTabCounts(tabCounts());
-        return out;
-    }
 
     private static Long currentUserId() {
         try {

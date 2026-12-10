@@ -6,7 +6,8 @@
 
 export default {
   title: '-80 cryo management',
-  subtitle: 'One row per cryo batch, attached to a sample (a sample can have several batches); click "Internal no." to go back to the sample. Cryo records are filled in by center staff only — partners can neither see nor fill them; overdue batches are pinned on top with a pale red row, used-up ones are marked.',
+  subtitle:
+    'One row per cryo batch. Click the sample number on a linked batch to open the sample. Overdue batches are listed first and empty batches are marked.',
   search: 'Search',
   reset: 'Reset',
   loading: 'Loading…',
@@ -21,7 +22,7 @@ export default {
 
   filter: {
     internalNo: 'Sample no.',
-    internalNoPlaceholder: 'Internal no. (exact)',
+    internalNoPlaceholder: 'Sample no. (exact)',
     cryoName: 'Cryo sample',
     cryoNamePlaceholder: 'Cryo sample name (fuzzy)',
     location: 'Location',
@@ -134,6 +135,11 @@ export default {
 
     sample: 'Sample',
     samplePlaceholder: 'Search by internal no. (only verified-valid samples)',
+    manualSampleNo: 'Sample number',
+    manualSamplePlaceholder: 'Enter a sample number',
+    manualSampleRequired: 'Please enter a sample number',
+    switchToManual: 'Enter a number manually',
+    switchToLinked: 'Choose a sample instead',
     sampleRequired: 'Please pick the sample',
     sampleLocked: 'The sample is fixed and cannot be changed',
 

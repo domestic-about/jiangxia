@@ -234,7 +234,8 @@ tables:
     common_fields: [audit]
     fields:
       - { name: id, type: id, nullable: false, comment: "主键" }
-      - { name: sample_id, type: id, nullable: false, comment: "FK→t_lqg_sample.id（内部编号贯穿：冻存必须挂到一个样本上）" }
+      - { name: sample_id, type: id, nullable: true, comment: "所关联样本主档 ID，手填样本编号时为空（CR-20261210-38）" }
+      - { name: manual_sample_no, type: str, length: 64, nullable: true, comment: "本批次的手填样本编号，与 sample_id 二选一（CR-20261210-38）" }
       - { name: cryo_name, type: str, length: 100, nullable: false, comment: "冻存样品名称（如 hli39-GZ-N-P3-EM2-2e5），手填，系统不解析；选样本后用「内部编号-」预填" }
       - { name: passage_cycle_days, type: int, nullable: true, comment: "传代周期：每 X 天，选填正整数，手动输入；历史记录留空，不参与冻存超期判定。迁移 V202610311000（CR-20261031-24）" }
       - { name: passage, type: str, length: 10, nullable: false, comment: "★ 代数，形如 P3（正则 ^P\\d{1,3}$）；同一样本多条批次的代数不要求连续" }

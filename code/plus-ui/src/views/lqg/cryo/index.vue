@@ -219,7 +219,7 @@
             >
               {{ scope.row.internalNo }}
             </el-link>
-            <span v-else class="lqg-cryo__mono">—</span>
+            <span v-else class="lqg-cryo__mono">{{ scope.row.manualSampleNo || '—' }}</span>
           </template>
         </el-table-column>
         <el-table-column align="center" :label="t('lqg.cryo.col.location')" prop="location" width="110">
@@ -531,7 +531,7 @@ const openScopeSample = () => {
 
 /** 行上的「内部编号」点回样本（组织 → 样本记录信息表，类器官 → 类器官收样记录） */
 const openSample = (row: CryoBatchVO) => {
-  router.push(sampleOf(row.sampleKind, row.sampleId));
+  if (row.sampleId != null) router.push(sampleOf(row.sampleKind, row.sampleId));
 };
 
 /**

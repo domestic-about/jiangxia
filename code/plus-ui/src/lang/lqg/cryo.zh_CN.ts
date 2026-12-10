@@ -15,7 +15,7 @@ export default {
   title: '-80 冻存管理',
   // 页头一句话（2026-09-24 本机验收，四张表统一口径）：这张表是什么、和样本的关系、谁来填
   subtitle:
-    '一行是一个冻存批次，挂在某个样本下（一个样本可以冻多批），点「内部编号」回到样本。冻存记录只有中心内部人员填写，合作单位看不到也不能填；超期的置顶、整行浅红，取空的标「已取空」。',
+    '一行是一个冻存批次。已关联样本的批次可点「样本编号」打开样本。冻存记录只有中心内部人员填写，合作单位看不到也不能填；超期的置顶、整行浅红，取空的标「已取空」。',
   search: '搜索',
   reset: '重置',
   loading: '加载中…',
@@ -30,8 +30,8 @@ export default {
   },
 
   filter: {
-    internalNo: '内部编号',
-    internalNoPlaceholder: '内部编号（完整）',
+    internalNo: '样本编号',
+    internalNoPlaceholder: '样本编号（完整）',
     cryoName: '冻存样品',
     cryoNamePlaceholder: '冻存样品名称（模糊）',
     location: '位置',
@@ -82,7 +82,7 @@ export default {
     toLn2Time: '-80度超低温冰箱转移至液氮时间',
     ln2Location: '液氮中储存位置',
     remark: '备注',
-    internalNo: '内部编号',
+    internalNo: '样本编号',
     passage: '代数',
     remainingQty: '当前剩余/支',
     location: '当前位置',
@@ -152,6 +152,11 @@ export default {
     // 选样本（远程搜索，只列已核验有效的样本）
     sample: '选择样本',
     samplePlaceholder: '输入内部编号搜索（只列已核验有效的样本）',
+    manualSampleNo: '样本编号',
+    manualSamplePlaceholder: '请输入样本编号',
+    manualSampleRequired: '请填写样本编号',
+    switchToManual: '手动填写编号',
+    switchToLinked: '切换为选择样本',
     sampleRequired: '请选择所挂样本',
     sampleLocked: '所挂样本已确定，不能更换',
 

@@ -244,9 +244,7 @@ public class CryoOverdueService {
         vo.setCreateTime(batch.getCreateTime());
         vo.setOverdue(true);
         vo.setOverdueDays(overdueDaysOf(batch, remaining, today, days));
-        if (sample != null) {
-            vo.setInternalNo(sample.getInternalNo());
-        }
+        vo.setInternalNo(sample == null ? batch.getManualSampleNo() : sample.getInternalNo());
         return vo;
     }
 

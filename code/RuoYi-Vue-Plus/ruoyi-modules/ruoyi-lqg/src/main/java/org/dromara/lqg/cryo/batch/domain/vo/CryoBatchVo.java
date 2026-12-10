@@ -18,8 +18,7 @@ import java.util.Date;
  *       由 {@code CryoQueryService} 一条 {@code GROUP BY} 按本页 id 集合算出来；</li>
  *   <li>{@code location} = {@code in_minus80='N' 或 to_ln2_time 非空 → 'ln2'}，否则 {@code 'minus80'}
  *       （{@code CryoBalanceChecker.locationOf}）；</li>
- *   <li>{@code internalNo} = <b>所挂样本</b>的内部编号（模板的「样本编号」），本表只有
- *       {@code sample_id}，从样本主档批量带出；</li>
+ *   <li>{@code internalNo} 从关联样本的内部编号或本批次的手填编号取值；</li>
  *   <li>{@code sourceUnitName} = 所挂样本的来源单位名称快照，同样读时带出。</li>
  * </ul>
  *
@@ -47,6 +46,9 @@ public class CryoBatchVo implements Serializable {
 
     @Schema(description = "所挂样本 id")
     private Long sampleId;
+
+    /** 本批次的手填样本编号；有值时未关联主档。 */
+    private String manualSampleNo;
 
     @Schema(description = "冻存样品名称（手填）")
     private String cryoName;

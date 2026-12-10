@@ -66,6 +66,7 @@ function queryOf(sheet: ExportSheet, filters?: Partial<LedgerFilters> | null): s
       push(pairs, 'species', f.species)
       break
     case 'cryo':
+      push(pairs, 'internalNo', f.keyword)
       // 四个页签：全部（都不带）/ -80 超期（overdueOnly=true）/ 液氮（location=ln2）/ 已取空（emptiedOnly=true）
       push(pairs, 'overdueOnly', f.cryoView === 'overdue' ? 'true' : '')
       push(pairs, 'location', f.cryoView === 'ln2' ? 'ln2' : '')

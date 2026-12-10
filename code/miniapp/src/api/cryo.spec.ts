@@ -161,6 +161,14 @@ describe('cryoFormProblem：只管「填没填、格式对不对」', () => {
   it('填齐了可以提交', () => {
     expect(cryoFormProblem(valid())).toBe('')
   })
+  it('手填样本编号可以保存，详情读回后能继续编辑', () => {
+    const form = toCryoFormValue({ sampleId: null, manualSampleNo: 'hli37' })
+    expect(form.sampleLabel).toBe('hli37')
+    expect(cryoFormProblem({ ...valid(), sampleId: '', manualSampleNo: 'hli37' })).toBe('')
+    expect(cryoPayload({ ...form, manualSampleNo: ' hli37 ' })).toMatchObject({ sampleId: null, manualSampleNo: 'hli37' })
+    expect(cryoPayload(valid()).manualSampleNo).toBeNull()
+  })
+
 
   it('传代周期选填；正整数有效，零、负数、小数、文字和溢出不能提交', () => {
     for (const days of ['', ' ', '1', '7', ' 14 ', '2147483647']) {

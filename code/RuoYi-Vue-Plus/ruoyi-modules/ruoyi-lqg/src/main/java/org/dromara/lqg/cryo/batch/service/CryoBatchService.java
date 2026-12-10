@@ -35,7 +35,7 @@ import java.util.List;
  *
  * <p>★ <b>新建</b>（{@code POST /lqg/cryo/batch}，FLOW:F-CRYO-01.step1）：
  * <ul>
- *   <li>只能挂到<b>已核验有效</b>的样本（accept 2 第 4 段：挂 1002 这个 pending 样本要被拒）；</li>
+ *   <li>关联样本只接受已核验有效的主档，也可录入独立的手填样本编号；</li>
  *   <li>{@code passage} 必须匹配 {@code ^P\d{1,3}$}（accept 2 第 1 段：{@code "3"} 要被拒）；</li>
  *   <li>{@code initQty} 必须为正整数（accept 2 第 2 段：{@code 0} 要被拒）；</li>
  *   <li>{@code inMinus80='N'}（直接进液氮）时 {@code ln2Location} 必填
@@ -87,11 +87,11 @@ public class CryoBatchService {
         if (bo == null) {
             throw new ServiceException("请求体不能为空", 400);
         }
-        if (bo.getSampleId() == null) {
-            throw new ServiceException("缺少所挂样本 id", 400);
+        String manualSampleNo = trimToNull(bo.getManualSampleNo());
+        validateSampleReference(bo.getSampleId(), manualSampleNo);
+        if (bo.getSampleId() != null) {
+            requireValidSample(bo.getSampleId());
         }
-        // ① 样本必须已核验有效（内部录入）
-        requireValidSample(bo.getSampleId());
         // ② 冻存样品名称手填、必填（系统不解析内容）
         String cryoName = trimToNull(bo.getCryoName());
         if (cryoName == null) {
@@ -118,6 +118,7 @@ public class CryoBatchService {
         return DataPermissionHelper.ignore(() -> {
             CryoBatch entity = new CryoBatch();
             entity.setSampleId(bo.getSampleId());
+            entity.setManualSampleNo(manualSampleNo);
             entity.setCryoName(cryoName);
             entity.setPassage(passage);
             entity.setPassageCycleDays(passageCycleDays);
@@ -168,15 +169,14 @@ public class CryoBatchService {
             // ★ FIX V33（补丁语义）：键没出现 = 不动；键出现、值为空 = 清空；清必填项 → 400。
             //   以前一律「null = 不动」：工作台抽屉里清掉填错的「-80 转移至液氮时间」点保存，
             //   提示已保存而库里还在（这一批永远算「已转液氮」、退出超期提醒）。
-            // ── 所挂样本：必填；传了且换了人才校验（必须仍是已核验有效的样本）
-            if (body.has("sampleId")) {
-                if (bo.getSampleId() == null) {
-                    throw new ServiceException("所挂样本不能为空", 400);
+            if (body.has("sampleId") || body.has("manualSampleNo")) {
+                Long sampleId = body.has("sampleId") ? bo.getSampleId() : exists.getSampleId();
+                String manualNo = body.has("manualSampleNo") ? trimToNull(bo.getManualSampleNo()) : exists.getManualSampleNo();
+                validateSampleReference(sampleId, manualNo);
+                if (sampleId != null && !sampleId.equals(exists.getSampleId())) {
+                    requireValidSample(sampleId);
                 }
-                if (!bo.getSampleId().equals(exists.getSampleId())) {
-                    requireValidSample(bo.getSampleId());
-                    patch.set(CryoBatch::getSampleId, bo.getSampleId());
-                }
+                patch.set(CryoBatch::getSampleId, sampleId).set(CryoBatch::getManualSampleNo, manualNo);
             }
             // ── 冻存样品名称：传了就不能为空（内容是手填的自由文本，不解析）
             if (body.has("cryoName")) {
@@ -310,6 +310,18 @@ public class CryoBatchService {
             }
         }
         return flows;
+    }
+
+    private static void validateSampleReference(Long sampleId, String manualNo) {
+        if (sampleId == null && manualNo == null) {
+            throw new ServiceException("请选择样本或填写样本编号", 400);
+        }
+        if (sampleId != null && manualNo != null) {
+            throw new ServiceException("请选择关联样本或手填编号其中一种", 400);
+        }
+        if (manualNo != null && manualNo.codePointCount(0, manualNo.length()) > 64) {
+            throw new ServiceException("手填样本编号最多 64 字", 400);
+        }
     }
 
     private static String trimToNull(String value) {

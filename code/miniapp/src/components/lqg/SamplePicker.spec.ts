@@ -21,7 +21,7 @@ vi.mock('wot-design-uni/components/wd-input/wd-input.vue', () => ({
 }))
 
 describe('手填包埋样本编号', () => {
-  it('查不到有效样本时可以确认输入，外部和冻存的选择方式仍不提供手填', async () => {
+  it('查不到有效样本时可以确认输入，关闭手填选项时只允许关联样本', async () => {
     const picker = mount(SamplePicker, {
       props: { allowManual: true },
       global: { stubs: { 'scroll-view': true } },

@@ -33,7 +33,8 @@ export const FLOW_TYPE_ADJUST = 'adjust';
 /** 冻存批次行（GET /lqg/cryo/batch/list 的 rows[]） */
 export interface CryoBatchVO {
   id: string | number;
-  sampleId: string | number;
+  sampleId: string | number | null;
+  manualSampleNo?: string | null;
   /** 冻存样品名称（手填） */
   cryoName?: string | null;
   /** 代数，形如 P2 */
@@ -121,6 +122,7 @@ export interface CryoQuery {
 export interface CryoBatchForm {
   id?: string | number | null;
   sampleId?: string | number | null;
+  manualSampleNo?: string | null;
   cryoName?: string | null;
   passage?: string | null;
   passageCycleDays?: number | null;

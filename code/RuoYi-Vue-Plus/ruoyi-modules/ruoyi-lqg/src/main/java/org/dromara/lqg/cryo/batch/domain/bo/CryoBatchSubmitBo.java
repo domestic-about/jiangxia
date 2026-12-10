@@ -40,6 +40,9 @@ public class CryoBatchSubmitBo implements Serializable {
     @Schema(description = "所挂样本 id")
     private Long sampleId;
 
+    /** 本批次的手填样本编号；有值时未关联主档。 */
+    private String manualSampleNo;
+
     @Schema(description = "冻存样品名称（手填，系统不解析）")
     private String cryoName;
 

@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import java.lang.reflect.Method;
 import java.time.LocalDate;
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * 列表 wrapper 与三条自定义 SQL 的契约测试（CRYO-MODEL-001；②③⑥⑦ 与 ③ 的排序档由 CRYO-REMIND-001 扩写）。
@@ -162,11 +163,6 @@ class CryoQueryContractTest {
         assertTrue(sql.contains("freeze_time <= ?"), sql);
         assertFalse(sql.contains(" OR "), "WHERE 段里不应出现裸 OR：" + sql);
 
-        // internalNo 那一侧：命中的样本 id 集合走 IN；空集合时别退化成「不过滤 = 全表」
-        LambdaQueryWrapper<CryoBatch> byInternal = CryoQueryService.buildWrapper(q, java.util.List.of(9000001001L), null, PROBE_DAYS);
-        assertTrue(byInternal.getTargetSql().contains("sample_id IN (?)"), byInternal.getTargetSql());
-        LambdaQueryWrapper<CryoBatch> empty = CryoQueryService.buildWrapper(q, java.util.List.of(), null, PROBE_DAYS);
-        assertTrue(empty.getTargetSql().contains("sample_id IN ()"), empty.getTargetSql());
     }
 
     @Test
@@ -243,6 +239,18 @@ class CryoQueryContractTest {
         none.setSpecies(org.dromara.lqg.sample.domain.bo.SampleQueryBo.SPECIES_NONE);
         assertTrue(CryoQueryService.buildWrapper(none, null, null, PROBE_DAYS).getTargetSql().contains("species IS NULL"));
         assertFalse(whereOnly(CryoQueryService.buildWrapper(query(), null, null, PROBE_DAYS)).contains("species"));
+    }
+
+    @Test
+    void sampleNumberMatchesManualAndLinkedRowsWithoutAnEmptyInClause() {
+        CryoQueryBo q = query();
+        q.setInternalNo("hli37");
+        q.setCryoName("样品");
+        String manualOnly = whereOnly(CryoQueryService.buildWrapper(q, List.of(), null, PROBE_DAYS));
+        assertTrue(manualOnly.contains("manual_sample_no = ?"), manualOnly);
+        assertFalse(manualOnly.contains("sample_id IN"), manualOnly);
+        String both = whereOnly(CryoQueryService.buildWrapper(q, List.of(9000001001L), null, PROBE_DAYS));
+        assertTrue(both.contains("AND (manual_sample_no = ? OR sample_id IN (?))"), both);
     }
 
 }

@@ -18,33 +18,47 @@
         <div class="lqg-cryo-drawer__section">{{ t('lqg.cryo.drawer.sectionBatch') }}</div>
         <el-row :gutter="12">
           <el-col :span="24">
-            <el-form-item :label="t('lqg.cryo.drawer.sample')" prop="sampleId">
-              <!-- 新增时远程搜索（只列已核验有效的样本）；编辑时锁定 -->
-              <el-select
-                v-if="mode === 'create'"
-                v-model="form.sampleId"
-                remote
-                filterable
-                reserve-keyword
-                :remote-method="searchSamples"
-                :loading="sampleSearching"
-                :placeholder="t('lqg.cryo.drawer.samplePlaceholder')"
-                class="lqg-cryo-drawer__control"
-              >
-                <el-option v-for="s in sampleOptions" :key="String(s.id)" :label="sampleLabel(s)" :value="s.id" />
-              </el-select>
-              <span v-else>
-                <span class="lqg-cryo-drawer__mono">{{ form.internalNo || '—' }}</span>
-                <span class="lqg-cryo-drawer__muted"> · {{ form.submitNo || '—' }}</span>
-                <span class="lqg-cryo-drawer__muted"> · {{ t('lqg.cryo.drawer.sampleLocked') }}</span>
-              </span>
+            <el-form-item
+              :label="t(manualEntry ? 'lqg.cryo.drawer.manualSampleNo' : 'lqg.cryo.drawer.sample')"
+              :prop="manualEntry ? 'manualSampleNo' : 'sampleId'"
+            >
+              <div class="w-full">
+                <el-input
+                  v-if="manualEntry"
+                  v-model="form.manualSampleNo"
+                  :placeholder="t('lqg.cryo.drawer.manualSamplePlaceholder')"
+                  maxlength="64"
+                  class="lqg-cryo-drawer__control"
+                />
+                <el-select
+                  v-else-if="mode === 'create'"
+                  v-model="form.sampleId"
+                  remote
+                  filterable
+                  reserve-keyword
+                  :remote-method="searchSamples"
+                  :loading="sampleSearching"
+                  :placeholder="t('lqg.cryo.drawer.samplePlaceholder')"
+                  class="lqg-cryo-drawer__control"
+                >
+                  <el-option v-for="s in sampleOptions" :key="String(s.id)" :label="sampleLabel(s)" :value="s.id" />
+                </el-select>
+                <span v-else>
+                  <span class="lqg-cryo-drawer__mono">{{ form.internalNo || '—' }}</span>
+                  <span class="lqg-cryo-drawer__muted"> · {{ form.submitNo || '—' }}</span>
+                  <span class="lqg-cryo-drawer__muted"> · {{ t('lqg.cryo.drawer.sampleLocked') }}</span>
+                </span>
+                <el-button v-if="mode === 'create'" link type="primary" @click="manualEntry = !manualEntry">
+                  {{ t(manualEntry ? 'lqg.cryo.drawer.switchToLinked' : 'lqg.cryo.drawer.switchToManual') }}
+                </el-button>
+              </div>
             </el-form-item>
           </el-col>
           <!-- 种属（CR-20261009-18）：是样本的属性，随所挂样本带出、这里不改 -->
           <el-col :span="12">
             <el-form-item :label="t('lqg.species.label')">
               <span>{{ speciesText(sampleSpecies) }}</span>
-              <span class="lqg-cryo-drawer__muted"> · {{ t('lqg.species.fromSample') }}</span>
+              <span v-if="!manualEntry" class="lqg-cryo-drawer__muted"> · {{ t('lqg.species.fromSample') }}</span>
             </el-form-item>
           </el-col>
 
@@ -189,11 +203,13 @@ const submitting = ref(false);
 const mode = ref<Mode>('create');
 const sampleSearching = ref(false);
 const sampleOptions = ref<SampleVO[]>([]);
+const manualEntry = ref(false);
 const formRef = ref<ElFormInstance>();
 
 const emptyForm = () => ({
   id: null as string | number | null,
   sampleId: null as string | number | null,
+  manualSampleNo: null as string | null,
   internalNo: null as string | null,
   submitNo: null as string | null,
   species: null as string | null,
@@ -228,6 +244,7 @@ const PASSAGE_PATTERN = /^P\d{1,3}$/;
 
 const rules = computed<ElFormRules>(() => ({
   sampleId: mode.value === 'create' ? [{ required: true, message: t('lqg.cryo.drawer.sampleRequired'), trigger: 'change' }] : [],
+  manualSampleNo: [{ required: true, whitespace: true, message: t('lqg.cryo.drawer.manualSampleRequired'), trigger: 'blur' }],
   cryoName: [{ required: true, message: t('lqg.cryo.drawer.cryoNameRequired'), trigger: 'blur' }],
   passage: [
     { required: true, message: t('lqg.cryo.drawer.passageRequired'), trigger: 'blur' },
@@ -284,6 +301,7 @@ const userStore = useUserStore();
 
 const openAdd = async (presetSample?: SampleVO | null) => {
   mode.value = 'create';
+  manualEntry.value = false;
   form.value = emptyForm();
   // 冻存人默认当前登录人（在内部人员名单里才带）—— 先带出来再打开，关闭前「有没有改动」的基线里要包含它
   const me = defaultPerson(await loadStaff(), userStore.userId);
@@ -300,15 +318,18 @@ const openAdd = async (presetSample?: SampleVO | null) => {
 
 const open = async (row: CryoBatchVO) => {
   mode.value = 'edit';
+  manualEntry.value = false;
   visible.value = true;
   loading.value = true;
   try {
     const res = await getBatch(row.id);
     const detail = (res.data ?? row) as CryoBatchVO;
+    manualEntry.value = !detail.sampleId && !!detail.manualSampleNo;
     form.value = {
       ...emptyForm(),
       id: detail.id,
       sampleId: detail.sampleId,
+      manualSampleNo: detail.manualSampleNo ?? null,
       internalNo: detail.internalNo ?? null,
       submitNo: detail.submitNo ?? null,
       species: detail.species ?? null,
@@ -352,6 +373,7 @@ const sampleLabel = (sample: SampleVO) => [sample.internalNo, sample.submitNo, s
 
 /** 所挂样本的种属：新增时取下拉里选中的样本，修改时取详情（CR-20261009-18，只读） */
 const sampleSpecies = computed(() => {
+  if (manualEntry.value) return null;
   if (mode.value === 'create') {
     const picked = sampleOptions.value.find((s) => String(s.id) === String(form.value.sampleId));
     return picked?.species ?? form.value.species;
@@ -361,7 +383,8 @@ const sampleSpecies = computed(() => {
 
 const payload = (): CryoBatchForm => ({
   id: form.value.id,
-  sampleId: form.value.sampleId,
+  sampleId: manualEntry.value ? null : form.value.sampleId,
+  manualSampleNo: manualEntry.value ? (form.value.manualSampleNo?.trim() || null) : null,
   cryoName: form.value.cryoName,
   passage: normalizePassage(form.value.passage),
   passageCycleDays: form.value.passageCycleDays.trim() === '' ? null : Number(form.value.passageCycleDays),

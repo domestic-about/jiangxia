@@ -196,8 +196,7 @@ const cryoSheet: LedgerSheet = {
   key: 'cryo',
   short: ENTRY_SHORT.cryo,
   title: ENTRY_TITLE.cryo,
-  // 空串 = 这张表没有搜索框（UI:mp.cryo.list 的筛选行只有三个页签）
-  searchPlaceholder: '',
+  searchPlaceholder: '搜完整样本编号',
   filters: [CRYO_VIEW_FILTER],
   fetch: (filters, pageNum, pageSize) => fetchCryoLedgerRows(filters, pageNum, pageSize),
   frozenSub: row => cryoLedgerSub(row),
