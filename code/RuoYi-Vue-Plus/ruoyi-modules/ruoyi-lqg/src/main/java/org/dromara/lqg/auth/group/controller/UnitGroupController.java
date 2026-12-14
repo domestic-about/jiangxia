@@ -4,10 +4,13 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.domain.R;
+import org.dromara.common.log.annotation.Log;
+import org.dromara.common.log.enums.BusinessType;
 import org.dromara.lqg.auth.group.domain.bo.StatusBo;
 import org.dromara.lqg.auth.group.domain.bo.UnitGroupBo;
 import org.dromara.lqg.auth.group.domain.vo.UnitGroupVo;
 import org.dromara.lqg.auth.group.service.UnitGroupService;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -27,10 +30,8 @@ import java.util.List;
  * POST /lqg/auth/group             新增
  * PUT  /lqg/auth/group/{id}        改名 / 改备注
  * PUT  /lqg/auth/group/{id}/status 启用 / 停用
+ * DELETE /lqg/auth/group/{id}     删除已停用组别
  * </pre>
- *
- * <p>同 {@code SourceUnitController}：契约里的 {@code DELETE} 本票不做（组别不物理删）。
- * 已有人绑定的组别停用后**已绑定的人不受影响** —— 这是 ticket §2.2 明确的口径。
  *
  * @author AUTH-GROUP-001
  */
@@ -76,6 +77,14 @@ public class UnitGroupController {
     @PutMapping("/{groupId}/status")
     public R<Void> toggleStatus(@PathVariable Long groupId, @Valid @RequestBody StatusBo bo) {
         unitGroupService.toggleStatus(groupId, bo.getStatus());
+        return R.ok();
+    }
+
+    @SaCheckPermission("lqg:auth:group:remove")
+    @Log(title = "组别删除", businessType = BusinessType.DELETE)
+    @DeleteMapping("/{groupId}")
+    public R<Void> remove(@PathVariable Long groupId) {
+        unitGroupService.removeDisabled(groupId);
         return R.ok();
     }
 

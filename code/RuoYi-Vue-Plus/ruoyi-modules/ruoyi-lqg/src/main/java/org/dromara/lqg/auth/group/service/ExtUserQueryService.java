@@ -48,7 +48,7 @@ public class ExtUserQueryService {
             JOIN sys_user_role ur ON ur.user_id = u.user_id
             JOIN sys_role r   ON r.role_id = ur.role_id AND r.del_flag = '0'
             LEFT JOIN t_lqg_source_unit su ON su.id = p.unit_id AND su.del_flag = '0'
-            LEFT JOIN t_lqg_unit_group  sg ON sg.id = p.group_id AND sg.del_flag = '0'
+            LEFT JOIN t_lqg_unit_group  sg ON sg.id = p.group_id
            WHERE p.del_flag = '0'
              AND r.role_key = 'lqg_external'
         """;

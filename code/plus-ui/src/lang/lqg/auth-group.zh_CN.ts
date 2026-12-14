@@ -8,7 +8,7 @@
 export default {
   unit: {
     title: '来源单位与组别',
-    subtitle: '单位与组别**不物理删**，只启用 / 停用。停用的单位与组别不再出现在小程序的选择器里，已绑定的人不受影响。',
+    subtitle: '停用的单位和组别会从小程序选择器隐藏。删除已停用的组别后，可在同一单位下重新使用该名称。',
     refresh: '刷新',
     addUnit: '新增单位',
 
@@ -61,6 +61,9 @@ export default {
     groupEnabled: '组别已启用',
     groupDisabled: '组别已停用',
     toggleUnitConfirm: '确认把单位「{name}」改为{action}？停用后它不再出现在小程序的选择器里，已绑定的人不受影响。',
+    removeGroup: '删除',
+    removeGroupConfirm: '确认删除已停用的组别「{name}」？删除后可重新使用该名称。原有人员与历史记录仍归原组别。',
+    groupRemoved: '组别已删除',
     toggleGroupConfirm: '确认把组别「{name}」改为{action}？停用后它不再出现在小程序的选择器里，已绑定的人不受影响。'
   },
   extuser: {

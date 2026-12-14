@@ -16,8 +16,7 @@ import java.io.Serial;
  * WHERE del_flag='0'），**不同单位可以重名**（A 医院有「肝胆外科组」不影响 B 大学也建一个）。
  * 同单位同组的外部用户互看样本，所以这张表是可见范围的输入之一（可见范围本身在 AUTH-EXT-001 算）。
  *
- * <p><b>不物理删</b>：只启用 / 停用。已有人绑定的组别停用后，已绑定的人不受影响
- * （核验状态与 {@code unit_id}/{@code group_id} 都不会因为停用被动过）。
+ * <p>停用组别可以软删除，档案仍保存原 {@code unit_id}/{@code group_id}。
  *
  * <p>列定义权威：doc/authority/field-ssot.yaml。
  *

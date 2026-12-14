@@ -139,7 +139,7 @@ public class ExtUserVerifyService {
             clearSelfInput = false;
         }
 
-        requireUnitAndGroupMatch(unitId, groupId);
+        requireUnitAndGroupMatch(unitId, groupId, groupId != null && groupId.equals(profile.getGroupId()));
 
         // ★ 用 UpdateWrapper 而不是 updateById：MyBatis-Plus 的 updateById 默认忽略 null 字段
         //   （FieldStrategy.NOT_NULL），`reject_reason` 与「自填名清空」都清不掉 ——
@@ -226,7 +226,7 @@ public class ExtUserVerifyService {
      *
      * <p>accept 最后一段：组别 9000009103 属 B 大学，却和单位 A 医院一起提交 → 必须拒绝。
      */
-    private void requireUnitAndGroupMatch(Long unitId, Long groupId) {
+    private void requireUnitAndGroupMatch(Long unitId, Long groupId, boolean existingBinding) {
         if (unitId == null || groupId == null) {
             throw new ServiceException("核验通过前必须确定单位与组别（unit_id / group_id 都不能为空）");
         }
@@ -234,7 +234,7 @@ public class ExtUserVerifyService {
         if (unit == null) {
             throw new ServiceException("单位不存在");
         }
-        UnitGroup group = unitQueryService.findGroup(groupId);
+        UnitGroup group = existingBinding ? unitQueryService.findHistoricalGroup(groupId) : unitQueryService.findGroup(groupId);
         if (group == null) {
             throw new ServiceException("组别不存在");
         }

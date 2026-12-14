@@ -107,6 +107,16 @@
                   :icon="scope.row.groupStatus === 'disabled' ? 'CircleCheck' : 'CircleClose'"
                   @click.stop="handleToggleGroup(scope.row)"
                 ></el-button>
+                <el-button
+                  v-if="scope.row.groupStatus === 'disabled'"
+                  v-hasPermi="['lqg:auth:group:remove']"
+                  link
+                  type="danger"
+                  :disabled="removingGroup"
+                  @click.stop="handleRemoveGroup(scope.row)"
+                >
+                  {{ t('lqg.auth.unit.removeGroup') }}
+                </el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -162,6 +172,7 @@ import {
   addUnit,
   listGroups,
   listUnits,
+  removeGroup,
   toggleGroupStatus,
   toggleUnitStatus,
   updateGroup,
@@ -175,9 +186,11 @@ const { t } = useI18n();
 
 const loadingUnits = ref(false);
 const loadingGroups = ref(false);
+const removingGroup = ref(false);
 const units = ref<SourceUnitVO[]>([]);
 const groups = ref<UnitGroupVO[]>([]);
 const currentUnit = ref<SourceUnitVO | null>(null);
+let groupRequest = 0;
 
 const subtitleHtml = computed(() =>
   t('lqg.auth.unit.subtitle')
@@ -212,12 +225,15 @@ const getUnits = async () => {
 };
 
 const getGroups = async (unitId: string | number) => {
+  const requestId = ++groupRequest;
   loadingGroups.value = true;
   try {
     const res = await listGroups(unitId);
-    groups.value = res.data ?? [];
+    if (requestId === groupRequest && String(currentUnit.value?.unitId) === String(unitId)) {
+      groups.value = res.data ?? [];
+    }
   } finally {
-    loadingGroups.value = false;
+    if (requestId === groupRequest) loadingGroups.value = false;
   }
 };
 
@@ -352,6 +368,23 @@ const handleToggleGroup = async (row: UnitGroupVO) => {
   proxy?.$modal.msgSuccess(next === 'active' ? t('lqg.auth.unit.groupEnabled') : t('lqg.auth.unit.groupDisabled'));
   if (currentUnit.value) {
     await getGroups(currentUnit.value.unitId);
+  }
+};
+
+const handleRemoveGroup = async (row: UnitGroupVO) => {
+  if (removingGroup.value || !proxy) return;
+  removingGroup.value = true;
+  try {
+    const confirmed = await proxy.$modal.confirm(t('lqg.auth.unit.removeGroupConfirm', { name: row.groupName }))
+      .then(() => true, () => false);
+    if (!confirmed) return;
+    await removeGroup(row.groupId);
+    proxy.$modal.msgSuccess(t('lqg.auth.unit.groupRemoved'));
+    await getUnits();
+  } catch {
+    // 请求层统一提示删除或刷新失败。
+  } finally {
+    removingGroup.value = false;
   }
 };
 

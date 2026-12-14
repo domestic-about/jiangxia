@@ -150,6 +150,11 @@ public class UnitQueryService {
         return DataPermissionHelper.ignore(() -> unitGroupMapper.selectById(groupId));
     }
 
+    /** 仅用于校验档案原有的组别引用。 */
+    public UnitGroup findHistoricalGroup(Long groupId) {
+        return DataPermissionHelper.ignore(() -> unitGroupMapper.selectHistoricalById(groupId));
+    }
+
     /**
      * 单位名 → 既有单位（归一化后比较：去空白 + 大小写不敏感），用于「新建」时的幂等提示。
      *

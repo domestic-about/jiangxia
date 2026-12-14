@@ -73,7 +73,7 @@ public interface SampleSubmitterProfileMapper {
                p.group_id      AS groupId,
                g.group_name    AS groupName
         FROM t_lqg_ext_profile p
-        LEFT JOIN t_lqg_unit_group g ON g.id = p.group_id AND g.del_flag = '0'
+        LEFT JOIN t_lqg_unit_group g ON g.id = p.group_id
         WHERE p.del_flag = '0'
           AND p.user_id IN
         <foreach collection="userIds" item="uid" open="(" separator="," close=")">#{uid}</foreach>

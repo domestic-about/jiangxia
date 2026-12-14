@@ -9,9 +9,7 @@ import { AxiosPromise } from 'axios';
 //         lqg:auth:extuser:{list,verify}
 //         —— 四张菜单一起授给 101（lqg_admin）与 102（lqg_internal）：核验组别是日常工作。
 //
-// ★ 单位 / 组别**不物理删**（ticket §2.2）：只有「启用 / 停用」，所以这里没有 remove，
-//   只有 toggleUnitStatus / toggleGroupStatus（契约里的 DELETE 本票不做，见完工报告）。
-// ============================================================================
+// 已停用的组别可删除并释放名称。
 
 // ── 来源单位 ────────────────────────────────────────────────────────────────
 
@@ -121,6 +119,11 @@ export function toggleGroupStatus(groupId: string | number, status: 'active' | '
     method: 'put',
     data: { status }
   });
+}
+
+/** 删除已停用组别。 */
+export function removeGroup(groupId: string | number) {
+  return request({ url: '/lqg/auth/group/' + groupId, method: 'delete' });
 }
 
 // ── 外部用户与核验 ──────────────────────────────────────────────────────────

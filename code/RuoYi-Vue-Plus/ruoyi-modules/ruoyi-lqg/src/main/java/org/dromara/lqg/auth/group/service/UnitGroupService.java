@@ -2,6 +2,7 @@ package org.dromara.lqg.auth.group.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.utils.StringUtils;
@@ -25,8 +26,7 @@ import java.util.List;
  * <ol>
  *   <li><b>同一单位内组别名唯一、不同单位可重名</b>（部分唯一索引 {@code uk_unit_group (unit_id, group_name)}
  *       {@code WHERE del_flag='0'}）；service 层归一化查重给人话报错；</li>
- *   <li><b>不物理删</b>：只启用 / 停用。已有人绑定的组别停用后，**已绑定的人不受影响** ——
- *       冻结的是「不再出现在选择器里」，不是「把已核验的档案打回 pending」；</li>
+ *   <li>已停用组别可软删除并释放名称，已绑定的档案仍引用原组别 ID；</li>
  *   <li><b>不允许把组别挪到别的单位下</b>：那会悄悄改变已绑定外部用户的可见范围，
  *       必须走核验（改归组）那条路。</li>
  * </ol>
@@ -106,6 +106,22 @@ public class UnitGroupService {
             patch.setGroupStatus(target);
             unitGroupMapper.updateById(patch);
             log.info("组别 {} → {}", groupId, target);
+            return null;
+        });
+    }
+
+    /** 仅标记停用组别为已删除，其他业务记录继续引用原 ID。 */
+    @Transactional(rollbackFor = Exception.class)
+    public void removeDisabled(Long groupId) {
+        DataPermissionHelper.ignore(() -> {
+            int affected = unitGroupMapper.delete(new LambdaQueryWrapper<UnitGroup>()
+                .eq(UnitGroup::getId, groupId)
+                .eq(UnitGroup::getGroupStatus, UnitGroupRules.STATUS_DISABLED));
+            if (affected == 0) {
+                requireGroup(groupId);
+                throw new ServiceException("请先停用该组别再删除");
+            }
+            log.info("删除停用组别：id={}", groupId);
             return null;
         });
     }
