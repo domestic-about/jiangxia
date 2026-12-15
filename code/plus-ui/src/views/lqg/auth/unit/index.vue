@@ -25,7 +25,9 @@
             v-loading="loadingUnits"
             border
             highlight-current-row
+            row-key="unitId"
             :data="units"
+            :current-row-key="currentUnit?.unitId"
             :empty-text="t('lqg.auth.unit.unitEmpty')"
             @current-change="handleSelectUnit"
           >
@@ -48,7 +50,6 @@
                 <el-tooltip :content="t('lqg.auth.extuser.colAction')" placement="top">
                   <el-button v-hasPermi="['lqg:auth:unit:edit']" link type="primary" icon="Edit" @click.stop="handleEditUnit(scope.row)"></el-button>
                 </el-tooltip>
-                <!-- 不物理删：只有启用 / 停用 -->
                 <el-button
                   v-hasPermi="['lqg:auth:unit:toggle']"
                   link
@@ -56,6 +57,16 @@
                   :icon="scope.row.unitStatus === 'disabled' ? 'CircleCheck' : 'CircleClose'"
                   @click.stop="handleToggleUnit(scope.row)"
                 ></el-button>
+                <el-button
+                  v-if="scope.row.unitStatus === 'disabled'"
+                  v-hasPermi="['lqg:auth:unit:remove']"
+                  link
+                  type="danger"
+                  :disabled="removing"
+                  @click.stop="handleRemoveUnit(scope.row)"
+                >
+                  {{ t('lqg.auth.unit.remove') }}
+                </el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -112,10 +123,10 @@
                   v-hasPermi="['lqg:auth:group:remove']"
                   link
                   type="danger"
-                  :disabled="removingGroup"
+                  :disabled="removing"
                   @click.stop="handleRemoveGroup(scope.row)"
                 >
-                  {{ t('lqg.auth.unit.removeGroup') }}
+                  {{ t('lqg.auth.unit.remove') }}
                 </el-button>
               </template>
             </el-table-column>
@@ -173,6 +184,7 @@ import {
   listGroups,
   listUnits,
   removeGroup,
+  removeUnit,
   toggleGroupStatus,
   toggleUnitStatus,
   updateGroup,
@@ -186,7 +198,7 @@ const { t } = useI18n();
 
 const loadingUnits = ref(false);
 const loadingGroups = ref(false);
-const removingGroup = ref(false);
+const removing = ref(false);
 const units = ref<SourceUnitVO[]>([]);
 const groups = ref<UnitGroupVO[]>([]);
 const currentUnit = ref<SourceUnitVO | null>(null);
@@ -209,15 +221,12 @@ const getUnits = async () => {
   try {
     const res = await listUnits();
     units.value = res.data ?? [];
-    // 保持选中项：单位列表刷新后 currentUnit 要指向新对象（否则右栏状态是旧的）
-    if (currentUnit.value) {
-      const again = units.value.find((u) => String(u.unitId) === String(currentUnit.value?.unitId));
-      currentUnit.value = again ?? null;
-      if (again) {
-        await getGroups(again.unitId);
-      } else {
-        groups.value = [];
-      }
+    const selected = units.value.find((u) => String(u.unitId) === String(currentUnit.value?.unitId)) ?? units.value[0];
+    currentUnit.value = selected ?? null;
+    if (selected) {
+      await getGroups(selected.unitId);
+    } else {
+      groups.value = [];
     }
   } finally {
     loadingUnits.value = false;
@@ -371,30 +380,28 @@ const handleToggleGroup = async (row: UnitGroupVO) => {
   }
 };
 
-const handleRemoveGroup = async (row: UnitGroupVO) => {
-  if (removingGroup.value || !proxy) return;
-  removingGroup.value = true;
+const confirmRemoval = async (message: string, remove: () => Promise<unknown>, successMessage: string) => {
+  if (removing.value || !proxy) return;
+  removing.value = true;
   try {
-    const confirmed = await proxy.$modal.confirm(t('lqg.auth.unit.removeGroupConfirm', { name: row.groupName }))
-      .then(() => true, () => false);
-    if (!confirmed) return;
-    await removeGroup(row.groupId);
-    proxy.$modal.msgSuccess(t('lqg.auth.unit.groupRemoved'));
+    await proxy.$modal.confirm(message);
+    await remove();
+    proxy.$modal.msgSuccess(successMessage);
     await getUnits();
   } catch {
-    // 请求层统一提示删除或刷新失败。
+    // 取消确认无需提示。接口错误由请求层处理。
   } finally {
-    removingGroup.value = false;
+    removing.value = false;
   }
 };
 
-onMounted(async () => {
-  await getUnits();
-  // 默认选中第一个单位（右栏不留空，少一次点击）
-  if (!currentUnit.value && units.value.length > 0) {
-    await handleSelectUnit(units.value[0]);
-  }
-});
+const handleRemoveUnit = (row: SourceUnitVO) =>
+  confirmRemoval(t('lqg.auth.unit.removeUnitConfirm', { name: row.unitName }), () => removeUnit(row.unitId), t('lqg.auth.unit.unitRemoved'));
+
+const handleRemoveGroup = (row: UnitGroupVO) =>
+  confirmRemoval(t('lqg.auth.unit.removeGroupConfirm', { name: row.groupName }), () => removeGroup(row.groupId), t('lqg.auth.unit.groupRemoved'));
+
+onMounted(getUnits);
 </script>
 
 <style scoped lang="scss">

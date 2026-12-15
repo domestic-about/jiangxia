@@ -59,14 +59,20 @@ public class SampleSubmitSegmentWriter {
         return new UnitRef(null, trimToNull(unitName));
     }
 
-    /**
-     * id 有值时把名称刷新成单位表的当前名称（单位行没了就沿用手里的快照）。
-     */
+    /** 允许编辑已有样本时继续使用该样本原来的单位。 */
+    public UnitRef resolveInternalUnitForUpdate(Long unitId, String unitName, Sample existing) {
+        if (unitId != null && unitId.equals(existing.getSourceUnitId())) {
+            return refresh(new UnitRef(unitId, existing.getSourceUnitName()));
+        }
+        return resolveInternalUnit(unitId, unitName);
+    }
+
+    /** 读取已确认归属的单位名称，找不到单位行时沿用名称快照。 */
     public UnitRef refresh(UnitRef ref) {
         if (ref == null || ref.id() == null) {
             return ref;
         }
-        SourceUnit unit = unitQueryService.findUnit(ref.id());
+        SourceUnit unit = unitQueryService.findHistoricalUnit(ref.id());
         return unit == null ? ref : new UnitRef(unit.getId(), unit.getUnitName());
     }
 

@@ -91,7 +91,7 @@ records:
       - id: FLOW:F-AUTH-03.step1
         label: 实验室维护单位与组别
         actor: 内部人员(admin)
-        action: 新增、修改、启停来源单位与组别；停用的单位和组别从小程序选择器隐藏。停用组别可软删除并在同一单位下同名重建，已绑定人员保留原组别 ID
+        action: 新增、修改、启停来源单位与组别。停用的单位和组别从小程序选择器隐藏，可软删除并重新使用名称。删除保留人员、组别、样本的原关联
         writes: [FIELD:t_lqg_source_unit.unit_name, FIELD:t_lqg_source_unit.unit_status, FIELD:t_lqg_source_unit.remark, FIELD:t_lqg_unit_group.group_name, FIELD:t_lqg_unit_group.group_status, FIELD:t_lqg_unit_group.remark]
         produces: 启用中的单位—组别树
       - id: FLOW:F-AUTH-03.step2

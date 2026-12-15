@@ -9,13 +9,11 @@ import LoadingState from '@/components/lqg/LoadingState.vue'
 import NoteBar from '@/components/lqg/NoteBar.vue'
 import ReasonSheet from '@/components/lqg/ReasonSheet.vue'
 import SegButtons from '@/components/lqg/SegButtons.vue'
-import SourceUnitSheet from '@/components/lqg/SourceUnitSheet.vue'
-import SpeciesSheet from '@/components/lqg/SpeciesSheet.vue'
 import StaffSheet from '@/components/lqg/StaffSheet.vue'
 import StatusChip from '@/components/lqg/StatusChip.vue'
 import { useUserStore } from '@/store/user'
 import { normalizeIdentity } from '@/types/identity'
-import { DEFAULT_SPECIES, fetchSpeciesOptions } from '@/utils/species'
+import { sourceUnitIdFor } from '@/api/sample'
 import type { PersonValue } from '@/utils/staff'
 import { defaultPerson, fetchStaffOptions } from '@/utils/staff'
 // ★ 显式 .vue 路径导入（SAMPLE-MP-001 坑 6：只靠 easycom 会让该模块的 .js 产物消失）
@@ -64,12 +62,6 @@ const detail = ref<Record<string, unknown> | null>(null)
 const original = ref<VerifySampleForm>(toVerifySampleForm(null))
 const form = ref<VerifySampleForm>(toVerifySampleForm(null))
 const units = ref<SelectorUnit[]>([])
-/** 来源单位是不是手填（没挂单位 id） */
-const manualUnit = ref(false)
-const unitSheetRef = ref<{ open: () => void } | null>(null)
-/** 种属（CR-20261009-18）：字典常用值 + 底部面板；老记录没有种属的，核验时要补选 */
-const speciesOptions = ref<string[]>([...DEFAULT_SPECIES])
-const speciesSheetRef = ref<{ open: () => void } | null>(null)
 /** 操作人：从内部人员名单里选（CR-20261012-22） */
 const staffSheetRef = ref<{ open: () => void } | null>(null)
 const reasonRef = ref<{ open: () => void, reset: () => void } | null>(null)
@@ -120,10 +112,8 @@ async function load() {
     const me = defaultPerson(await fetchStaffOptions(), store.me?.userId, store.name)
     original.value = toVerifySampleForm(detail.value, me.name, me.id)
     form.value = { ...original.value }
-    manualUnit.value = original.value.sourceUnitId === null && !!original.value.sourceUnitName.trim()
     uni.setNavigationBarTitle({ title: `核验 · ${kindTitle.value}` })
-    const [, species] = await Promise.all([loadUnits(), fetchSpeciesOptions()])
-    speciesOptions.value = species
+    await loadUnits()
   }
   catch {
     failed.value = true
@@ -148,7 +138,16 @@ function fieldValue(key: SampleFieldKey): string {
 }
 
 function setField(key: SampleFieldKey, value: string) {
-  form.value = { ...form.value, [key]: value }
+  const patch: Partial<VerifySampleForm> = { [key]: value }
+  if (key === 'sourceUnitName') {
+    const candidates = unitOptions.value.map(unit => ({ id: unit.unitId, name: unit.unitName }))
+    const previous = original.value
+    if (previous.sourceUnitId !== null) {
+      candidates.unshift({ id: previous.sourceUnitId, name: previous.sourceUnitName })
+    }
+    patch.sourceUnitId = sourceUnitIdFor(value, candidates)
+  }
+  form.value = { ...form.value, ...patch }
 }
 
 function optionsFor(key: SampleFieldKey) {
@@ -172,23 +171,13 @@ function placeholderOf(key: SampleFieldKey): string | undefined {
   if (key === 'age') {
     return '如 56 或 3月龄'
   }
+  if (key === 'sourceUnitName') {
+    return '请输入来源单位名称'
+  }
+  if (key === 'species') {
+    return '请输入种属'
+  }
   return undefined
-}
-
-// ── 来源单位（与填写页同一个底部面板） ────────────────────────────────────
-
-function onUnitPick(unit: SelectorUnit) {
-  manualUnit.value = false
-  form.value = { ...form.value, sourceUnitId: unit.unitId, sourceUnitName: unit.unitName }
-}
-
-function onUnitManual() {
-  manualUnit.value = true
-  form.value = { ...form.value, sourceUnitId: null }
-}
-
-function onUnitName(name: string) {
-  form.value = { ...form.value, sourceUnitName: name }
 }
 
 // ── 日期 / 时间（底部弹框，与填写页同一个控件） ──────────────────────────
@@ -210,14 +199,6 @@ function formatMs(ms: number, type: 'date' | 'datetime'): string {
 }
 
 function onPick(key: SampleFieldKey) {
-  if (key === 'sourceUnitName') {
-    unitSheetRef.value?.open()
-    return
-  }
-  if (key === 'species') {
-    speciesSheetRef.value?.open()
-    return
-  }
   if (key === 'operatorName') {
     staffSheetRef.value?.open()
     return
@@ -393,24 +374,6 @@ function openInvalid() {
       title="操作人"
       :model-value="{ id: form.operatorId, name: form.operatorName }"
       @update:model-value="onOperatorPicked"
-    />
-
-    <SpeciesSheet
-      ref="speciesSheetRef"
-      :model-value="form.species"
-      :options="speciesOptions"
-      @update:model-value="(v: string) => setField('species', v)"
-    />
-
-    <SourceUnitSheet
-      ref="unitSheetRef"
-      :units="unitOptions"
-      :unit-id="form.sourceUnitId"
-      :unit-name="form.sourceUnitName"
-      :manual="manualUnit"
-      @pick="onUnitPick"
-      @manual="onUnitManual"
-      @update:unit-name="onUnitName"
     />
 
     <wd-datetime-picker

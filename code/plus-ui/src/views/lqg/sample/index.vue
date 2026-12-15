@@ -402,9 +402,13 @@ const handleOpen = (row: SampleVO) => {
 };
 
 /** 保存 / 核验之后：重拉本页，并刷新首页与菜单角标共用的那一份待办数（刚核验掉的一条要马上从角标里减掉） */
-const handleSaved = () => {
-  getList();
+const handleSaved = (kind?: SampleKind) => {
   todoStore.refresh();
+  if (kind && kind !== props.kind) {
+    void router.push(samplePageOf(kind).path);
+    return;
+  }
+  getList();
 };
 
 /**

@@ -145,8 +145,6 @@ const LABELS: Record<OrganoidFieldKey, string> = {
 
 /** 控件类型（落地规范 §5.4 / §5.5：日期与选择走底部弹框，按钮组不换成下拉或开关） */
 const CONTROLS: Partial<Record<OrganoidFieldKey, OrganoidControl>> = {
-  sourceUnitName: 'select',
-  species: 'select',
   // 操作人：底部弹框从内部人员名单里选（StaffSheet，CR-20261012-22），不再手填
   operatorName: 'select',
   receiveDate: 'date',
@@ -160,8 +158,9 @@ export function fieldLabel(key: OrganoidFieldKey): string {
   return LABELS[key]
 }
 
-/** 可输入字段最多几个字（与后端校验、库里的列长同一口径）；来源单位的手填名在单位面板里（100） */
+/** 可输入字段最多几个字（与后端校验、库里的列长同一口径） */
 const MAXLENGTH: Partial<Record<OrganoidFieldKey, number>> = {
+  sourceUnitName: 100,
   species: 50,
   organoidType: 100,
   // 代数形如 P3 / P12 / P999（与冻存批次同一规则 ^P\d{1,3}$），最长 4 个字

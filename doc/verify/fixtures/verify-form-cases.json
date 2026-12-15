@@ -128,7 +128,7 @@
       "edits": { "sourceUnitName": "" },
       "action": "invalid",
       "reason": "写个原因",
-      "expectProblem": "请选择来源单位"
+      "expectProblem": "请填写来源单位"
     },
     {
       "name": "代数格式不对：拦下",
@@ -158,13 +158,13 @@
       "expectProblem": "无效原因不能超过 200 字"
     },
     {
-      "name": "老记录没有种属（CR-20261009-18 之前提交的）：判有效、判无效都拦下「请选择种属」",
+      "name": "老记录没有种属（CR-20261009-18 之前提交的）：判有效、判无效都拦下「请填写种属」",
       "detail": { "id": 9000001002, "sampleKind": "tissue", "verifyStatus": "pending", "sourceUnitId": 9000009001, "sourceUnitName": "A 医院", "tissueType": "胆管组织" },
       "me": "李工",
       "edits": { "receiveDate": "2026-09-24", "internalNo": "T-hli09" },
       "action": "valid",
       "reason": "",
-      "expectProblem": "请选择种属"
+      "expectProblem": "请填写种属"
     },
     {
       "name": "老记录补选种属：算改过，整段送检信息带上种属",

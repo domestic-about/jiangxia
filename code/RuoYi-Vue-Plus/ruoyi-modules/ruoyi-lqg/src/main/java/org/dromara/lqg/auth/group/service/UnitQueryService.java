@@ -75,7 +75,9 @@ public class UnitQueryService {
         }
         return DataPermissionHelper.ignore(() -> {
             SourceUnit unit = sourceUnitMapper.selectById(unitId);
-            String unitName = unit == null ? null : unit.getUnitName();
+            if (unit == null) {
+                return List.of();
+            }
             List<UnitGroup> groups = unitGroupMapper.selectList(new LambdaQueryWrapper<UnitGroup>()
                 .eq(UnitGroup::getUnitId, unitId)
                 .orderByAsc(UnitGroup::getCreateTime, UnitGroup::getId));
@@ -84,7 +86,7 @@ public class UnitQueryService {
                 UnitGroupVo vo = new UnitGroupVo();
                 vo.setGroupId(g.getId());
                 vo.setUnitId(g.getUnitId());
-                vo.setUnitName(unitName);
+                vo.setUnitName(unit.getUnitName());
                 vo.setGroupName(g.getGroupName());
                 vo.setGroupStatus(g.getGroupStatus());
                 vo.setRemark(g.getRemark());
@@ -138,6 +140,11 @@ public class UnitQueryService {
             return null;
         }
         return DataPermissionHelper.ignore(() -> sourceUnitMapper.selectById(unitId));
+    }
+
+    /** 仅用于读取已经绑定到人员或样本的单位。 */
+    public SourceUnit findHistoricalUnit(Long unitId) {
+        return DataPermissionHelper.ignore(() -> sourceUnitMapper.selectHistoricalById(unitId));
     }
 
     /**

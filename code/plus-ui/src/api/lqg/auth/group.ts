@@ -5,11 +5,11 @@ import { AxiosPromise } from 'axios';
 // AUTH 域 · 来源单位与组别维护 + 外部用户组别核验（AUTH-GROUP-001）
 // 后端：code/RuoYi-Vue-Plus/ruoyi-modules/ruoyi-lqg/.../auth/group/controller/*.java
 // 契约：doc/api-contract.md「AUTH」一节
-// 权限串：lqg:auth:unit:{list,add,edit,toggle} / lqg:auth:group:{list,add,edit,toggle}
+// 权限串：lqg:auth:unit:{list,add,edit,toggle,remove} / lqg:auth:group:{list,add,edit,toggle,remove}
 //         lqg:auth:extuser:{list,verify}
 //         —— 四张菜单一起授给 101（lqg_admin）与 102（lqg_internal）：核验组别是日常工作。
 //
-// 已停用的组别可删除并释放名称。
+// 已停用的单位与组别可删除并释放名称。
 
 // ── 来源单位 ────────────────────────────────────────────────────────────────
 
@@ -62,6 +62,11 @@ export function toggleUnitStatus(unitId: string | number, status: 'active' | 'di
     method: 'put',
     data: { status }
   });
+}
+
+/** 删除已停用的来源单位。 */
+export function removeUnit(unitId: string | number) {
+  return request({ url: '/lqg/auth/unit/' + unitId, method: 'delete' });
 }
 
 // ── 组别 ────────────────────────────────────────────────────────────────────

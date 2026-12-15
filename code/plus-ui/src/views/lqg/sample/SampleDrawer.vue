@@ -33,8 +33,8 @@
           <el-row :gutter="12">
             <el-col :span="12">
               <el-form-item :label="t('lqg.sample.field.sampleKind')" prop="sampleKind">
-                <!-- 类别由所在页面定（样本记录信息表 / 类器官收样记录，CR-20260924-10）：只显示、不给改 -->
-                <SegButtons v-model="form.sampleKind" :options="kindOptions" :clearable="false" disabled />
+                <SegButtons v-if="mode === 'create'" v-model="form.sampleKind" :options="kindOptions" :clearable="false" />
+                <span v-else>{{ isTissue ? t('lqg.sample.kind.tissue') : t('lqg.sample.kind.organoid') }}</span>
               </el-form-item>
             </el-col>
             <el-col v-if="mode !== 'create'" :span="12">
@@ -54,26 +54,15 @@
             </el-col>
 
             <el-col :span="12">
-              <!-- 来源单位：选一个 / 下面填名称，二选一必填（后端同口径；工作台 UX 测试 WEB-07：原来不标星，错误只在右上角浮层里） -->
-              <el-form-item :label="t('lqg.sample.field.sourceUnit')" prop="sourceUnitId" class="is-required">
-                <el-select v-model="form.sourceUnitId" clearable filterable class="lqg-sample-drawer__control">
-                  <el-option v-for="unit in units" :key="String(unit.unitId)" :label="unit.unitName" :value="unit.unitId" />
-                </el-select>
-              </el-form-item>
-            </el-col>
-            <el-col v-if="!form.sourceUnitId" :span="12">
-              <el-form-item :label="t('lqg.sample.field.sourceUnitName')" prop="sourceUnitName" class="is-required">
+              <el-form-item :label="t('lqg.sample.field.sourceUnit')" prop="sourceUnitName">
                 <el-input v-model="form.sourceUnitName" :placeholder="t('lqg.sample.field.sourceUnitPlaceholder')" maxlength="100" clearable />
               </el-form-item>
             </el-col>
-
-            <!-- 种属（CR-20261009-18）：两类都必填；下拉是字典 lqg_species 的常用值，列表里没有的直接输入 -->
             <el-col :span="12">
               <el-form-item :label="t('lqg.species.label')" prop="species">
-                <SpeciesSelect v-model="form.species" />
+                <el-input v-model="form.species" maxlength="50" :placeholder="t('lqg.sample.entry.species')" clearable />
               </el-form-item>
             </el-col>
-
             <el-col :span="12">
               <!-- 操作人（CR-20261012-22）：从内部人员名单里选（做实验的人），操作人统计按它认人 -->
               <el-form-item :label="t('lqg.sample.field.operatorName')" prop="operatorName">
@@ -244,7 +233,6 @@
 
 <script setup name="LqgSampleDrawer" lang="ts">
 import SegButtons from '@/components/lqg/SegButtons/index.vue';
-import SpeciesSelect from '@/components/lqg/SpeciesSelect/index.vue';
 import StaffSelect from '@/components/lqg/StaffSelect/index.vue';
 import { defaultPerson } from '@/components/lqg/StaffSelect/staff';
 import { useStaff } from '@/components/lqg/StaffSelect/useStaff';
@@ -253,6 +241,7 @@ import { SPECIES_MAX, normalizeSpecies } from '@/components/lqg/SpeciesSelect/sp
 import { addSample, getSample, neverModified, updateSample, verifySample } from '@/api/lqg/sample';
 import type { SampleForm, SampleSubmitSegment, SampleVO, SampleVerifyForm } from '@/api/lqg/sample';
 import type { SourceUnitVO } from '@/api/lqg/auth/group';
+import { normalizeSampleKind } from './pages';
 import type { SampleKind } from './pages';
 import { isPassageValue, normalizePassage } from './passage';
 import { useI18n } from 'vue-i18n';
@@ -260,11 +249,11 @@ import { useCloseGuard } from '@/utils/lqgCloseGuard';
 
 const props = defineProps<{
   units: SourceUnitVO[];
-  /** 所在页面的样本类别（新增时按它建；CR-20260924-10 起两页各新增各的） */
+  /** 新增默认采用当前列表的样本类别。 */
   kind?: SampleKind;
 }>();
 
-const emit = defineEmits<{ (e: 'saved'): void }>();
+const emit = defineEmits<{ (e: 'saved', kind?: SampleKind): void }>();
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
@@ -334,6 +323,16 @@ const emptyForm = (): SampleForm & Partial<SampleVO> => ({
 });
 
 const form = ref<ReturnType<typeof emptyForm>>(emptyForm());
+let originalUnit: Pick<SampleForm, 'sourceUnitId' | 'sourceUnitName'> = {};
+
+const sourceUnit = () => {
+  const name = form.value.sourceUnitName?.trim() || null;
+  if (name && name === originalUnit.sourceUnitName?.trim() && originalUnit.sourceUnitId != null) {
+    return { sourceUnitId: originalUnit.sourceUnitId, sourceUnitName: name };
+  }
+  const match = name && props.units.find((unit) => unit.unitStatus === 'active' && unit.unitName.trim() === name);
+  return { sourceUnitId: match ? match.unitId : null, sourceUnitName: name };
+};
 
 const invalidDialog = reactive<{ visible: boolean; reason: string }>({ visible: false, reason: '' });
 
@@ -345,7 +344,7 @@ const isTissue = computed(() => form.value.sampleKind !== 'organoid');
  *   「判为有效并保存」/「判为无效」把整份送检段随 `PUT /lqg/sample/{id}/verify` 的 `submitSegment`
  *   一起带上，后端与核验结论同一个事务落库（规则与「保存」走的 `PUT /lqg/sample` 同一份）。
  *   以前送检段显示成可编辑、请求体里却没有它，改了也被静默丢弃。
- *   来源单位也放开：外部只填了单位名（没挂上单位 id）的样本，核验时就能在下拉里归口到正式单位（V01）。
+ *   来源单位也放开：外部只填了单位名（没挂上单位 id）的样本，核验时输入启用单位的完整名称可归口到正式单位（V01）。
  * 收样段在核验模式下正是要填的部分。这里常量 false 只是让两个 el-form 的 disabled 绑定留着口子。
  */
 const readonly = computed(() => false);
@@ -398,18 +397,19 @@ const validateSpecies = (_rule: unknown, value: string | null | undefined, callb
 const rules = computed<ElFormRules>(() => ({
   sampleKind: [{ required: true, message: t('lqg.sample.drawer.kindRequired'), trigger: 'change' }],
   // required: true 只为了标签前的红星（Element 按它画星）；真正的判断在 validator 里
-  species: [{ required: true, validator: validateSpecies, trigger: 'change' }],
+  species: [{ required: true, validator: validateSpecies, trigger: 'blur' }],
   tissueType: isTissue.value ? [{ required: true, message: t('lqg.sample.drawer.tissueRequired'), trigger: 'blur' }] : [],
   organoidType: isTissue.value ? [] : [{ required: true, message: t('lqg.sample.drawer.organoidRequired'), trigger: 'blur' }],
   passage: isTissue.value ? [] : [{ validator: validatePassage, trigger: 'blur' }],
   sourceUnitName: [
     {
+      required: true,
       validator: (_rule: unknown, _value: unknown, callback: (error?: Error) => void) => {
-        if (form.value.sourceUnitId || String(form.value.sourceUnitName ?? '').trim()) {
+        if (form.value.sourceUnitName?.trim()) {
           callback();
           return;
         }
-        callback(new Error(t('lqg.ux.sourceUnitRequired')));
+        callback(new Error(t('lqg.sample.entry.unitRequired')));
       },
       trigger: 'blur'
     }
@@ -442,6 +442,7 @@ const fillDefaultOperator = async () => {
 };
 
 const openAdd = async (kind?: string) => {
+  originalUnit = {};
   form.value = emptyForm();
   form.value.sampleKind = (kind ?? props.kind) === 'organoid' ? 'organoid' : 'tissue';
   hasChildren.value = false;
@@ -457,7 +458,9 @@ const open = async (row: SampleVO) => {
   loading.value = true;
   try {
     const res = await getSample(row.id);
-    form.value = { ...emptyForm(), ...(res.data as SampleVO) };
+    const data = res.data as SampleVO;
+    originalUnit = { sourceUnitId: data.sourceUnitId, sourceUnitName: data.sourceUnitName };
+    form.value = { ...emptyForm(), ...data };
     hasChildren.value = false;
     // 核验合作单位提交的记录：操作人还没填过 → 默认当前登录人（可改；与小程序核验页同一个口径）
     if (mode.value === 'verify') {
@@ -481,17 +484,16 @@ const payload = (): SampleForm => {
   return {
     id: f.id ?? null,
     sampleKind: f.sampleKind,
-    sourceUnitId: f.sourceUnitId ?? null,
-    sourceUnitName: f.sourceUnitName ?? null,
+    ...sourceUnit(),
     species: normalizeSpecies(f.species),
-    donorName: f.donorName ?? null,
-    gender: f.gender ?? null,
-    age: f.age ?? null,
-    hospitalNo: f.hospitalNo ?? null,
-    tissueType: f.tissueType ?? null,
-    organoidType: f.organoidType ?? null,
-    passage: normalizePassage(f.passage),
-    hasPathology: f.hasPathology ?? null,
+    donorName: isTissue.value ? f.donorName ?? null : null,
+    gender: isTissue.value ? f.gender ?? null : null,
+    age: isTissue.value ? f.age ?? null : null,
+    hospitalNo: isTissue.value ? f.hospitalNo ?? null : null,
+    tissueType: isTissue.value ? f.tissueType ?? null : null,
+    organoidType: isTissue.value ? null : f.organoidType ?? null,
+    passage: isTissue.value ? null : normalizePassage(f.passage),
+    hasPathology: isTissue.value ? f.hasPathology ?? null : null,
     receiveDate: f.receiveDate ?? null,
     internalNo: f.internalNo ?? null,
     isFixed: f.isFixed ?? null,
@@ -518,10 +520,11 @@ const submitCreate = async () => {
   }
   submitting.value = true;
   try {
-    await addSample(payload());
+    const body = payload();
+    await addSample(body);
     proxy?.$modal.msgSuccess(t('lqg.sample.drawer.saved'));
     visible.value = false;
-    emit('saved');
+    emit('saved', normalizeSampleKind(body.sampleKind));
   } finally {
     submitting.value = false;
   }
@@ -550,19 +553,18 @@ const submitEdit = async () => {
 const submitSegmentPayload = (): SampleSubmitSegment => {
   const f = form.value;
   return {
-    sourceUnitId: f.sourceUnitId ?? null,
-    sourceUnitName: f.sourceUnitName ?? null,
+    ...sourceUnit(),
     // ★ 种属属于送检段（整段替换，CR-20261009-18）：不带 = 后端报「种属不能为空」
     species: normalizeSpecies(f.species),
-    donorName: f.donorName ?? null,
-    gender: f.gender ?? null,
-    age: f.age ?? null,
-    hospitalNo: f.hospitalNo ?? null,
-    tissueType: f.tissueType ?? null,
-    organoidType: f.organoidType ?? null,
+    donorName: isTissue.value ? f.donorName ?? null : null,
+    gender: isTissue.value ? f.gender ?? null : null,
+    age: isTissue.value ? f.age ?? null : null,
+    hospitalNo: isTissue.value ? f.hospitalNo ?? null : null,
+    tissueType: isTissue.value ? f.tissueType ?? null : null,
+    organoidType: isTissue.value ? null : f.organoidType ?? null,
     // ★ 代数属于送检段（整段替换）：核验时实验室改了就随核验一起落库；不带 = 清空，所以一定要带上
-    passage: normalizePassage(f.passage),
-    hasPathology: f.hasPathology ?? null,
+    passage: isTissue.value ? null : normalizePassage(f.passage),
+    hasPathology: isTissue.value ? f.hasPathology ?? null : null,
     remark: f.remark ?? null
   };
 };
@@ -617,15 +619,7 @@ const submitInvalid = () => {
         .then(() => true)
         .catch(() => false)) ?? true;
     if (!submitOk) {
-      proxy?.$modal.msgWarning(
-        !normalizeSpecies(form.value.species)
-          ? t('lqg.species.required')
-          : isTissue.value
-            ? t('lqg.sample.drawer.tissueRequired')
-            : isPassageValue(form.value.passage)
-              ? t('lqg.sample.drawer.organoidRequired')
-              : t('lqg.sample.drawer.passageInvalid')
-      );
+      invalidDialog.visible = false;
       return;
     }
     submitting.value = true;

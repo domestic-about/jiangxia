@@ -2,6 +2,7 @@ package org.dromara.lqg.auth.group.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.utils.StringUtils;
@@ -24,8 +25,7 @@ import java.util.List;
  * <ol>
  *   <li><b>单位名全库唯一</b>：service 层归一化查重给人话报错，部分唯一索引
  *       {@code uk_unit_name WHERE del_flag='0'} 兜底（软删后可重建同名）；</li>
- *   <li><b>不物理删</b>：只 {@code active ↔ disabled} 切换。停用后不再出现在小程序选择器里，
- *       但已绑定的人不受影响（档案行的 {@code unit_id} 不动）；</li>
+ *   <li>停用的单位可软删除。所属组别、人员和样本保留原单位 ID；</li>
  *   <li>写侧包 {@link DataPermissionHelper#ignore}：与读侧同口径（见 {@code UnitQueryService}）。</li>
  * </ol>
  *
@@ -105,9 +105,22 @@ public class SourceUnitService {
         });
     }
 
-    /**
-     * 列表（工作台：含停用项）。
-     */
+    @Transactional(rollbackFor = Exception.class)
+    public void removeDisabled(Long unitId) {
+        DataPermissionHelper.ignore(() -> {
+            int affected = sourceUnitMapper.delete(new LambdaQueryWrapper<SourceUnit>()
+                .eq(SourceUnit::getId, unitId)
+                .eq(SourceUnit::getUnitStatus, UnitGroupRules.STATUS_DISABLED));
+            if (affected == 0) {
+                requireUnit(unitId);
+                throw new ServiceException("请先停用该单位再删除");
+            }
+            log.info("删除停用来源单位：id={}", unitId);
+            return null;
+        });
+    }
+
+    /** 列表（工作台：含停用项）。 */
     public List<SourceUnitVo> list() {
         return unitQueryService.listUnits();
     }

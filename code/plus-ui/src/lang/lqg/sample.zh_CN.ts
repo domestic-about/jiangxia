@@ -128,6 +128,10 @@ export default {
     internal: '内部',
     external: '外部'
   },
+  entry: {
+    unitRequired: '请填写来源单位',
+    species: '请输入种属'
+  },
   kind: {
     tissue: '组织样本',
     organoid: '类器官'
@@ -213,7 +217,7 @@ export default {
     sampleKind: '样本类别',
     sourceUnit: '来源单位',
     sourceUnitName: '来源单位名称',
-    sourceUnitPlaceholder: '没有可选项时在这里手填单位名',
+    sourceUnitPlaceholder: '请输入来源单位名称',
     donorName: '供体姓名',
     gender: '性别',
     age: '年龄',

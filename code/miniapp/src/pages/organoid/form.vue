@@ -15,13 +15,12 @@ import FieldRow from '@/components/lqg/FieldRow.vue'
 import LoadingState from '@/components/lqg/LoadingState.vue'
 import NoteBar from '@/components/lqg/NoteBar.vue'
 import SegButtons from '@/components/lqg/SegButtons.vue'
-import SourceUnitSheet from '@/components/lqg/SourceUnitSheet.vue'
-import SpeciesSheet from '@/components/lqg/SpeciesSheet.vue'
 import StatusChip from '@/components/lqg/StatusChip.vue'
 import { finishTo, goPage } from '@/router/config'
 import { useUserStore } from '@/store/user'
 import { unitDisplay } from '@/utils/ext-profile'
-import { DEFAULT_SPECIES, fetchSpeciesOptions, speciesProblem } from '@/utils/species'
+import { speciesProblem } from '@/utils/species'
+import { intakeKinds, switchIntakeKind } from '@/utils/sample-entry'
 import type { PersonValue } from '@/utils/staff'
 import { defaultPerson, fetchStaffOptions } from '@/utils/staff'
 import StaffSheet from '@/components/lqg/StaffSheet.vue'
@@ -57,7 +56,7 @@ import {
 //   「内部管理」点一行      → mode=view（**一律只读**）
 //
 // 布局只认 `organoidLayout(identity, verifyStatus, mine, mode)` 这个纯函数（fixture 驱动）：
-//   - 外部**只渲染四项**（来源单位、类器官类型、代数、备注）、收样段连标题都不出现（不是置灰）；
+//   - 外部**只渲染五项**（来源单位、种属、类器官类型、代数、备注）、收样段连标题都不出现（不是置灰）；
 //   - 内部看外部送来的待核验 = 只读，且**只读页也没有「修改」**；
 //   - 只读页右上角的「修改」= 把 mode 换成 `edit` 重算同一个纯函数，算出来可改才显示
 //     —— 「按钮显不显示」与「能不能改」同源（CR-20260918-07）；
@@ -79,12 +78,6 @@ const detail = ref<Partial<SampleDetail> | null>(null)
 const form = ref<OrganoidFormValue>(emptyOrganoidForm())
 const hints = ref<string[]>([])
 const units = ref<SelectorUnit[]>([])
-/** 来源单位的选择面板（底部弹层，`SourceUnitSheet`）与「手填」开关 */
-const unitSheetRef = ref<{ open: () => void } | null>(null)
-const manualUnit = ref(false)
-/** 种属（CR-20261009-18）：字典常用值 + 底部选择面板（`SpeciesSheet`，可手填） */
-const speciesOptions = ref<string[]>([...DEFAULT_SPECIES])
-const speciesSheetRef = ref<{ open: () => void } | null>(null)
 /** 操作人：从内部人员名单里选（CR-20261012-22） */
 const staffSheetRef = ref<{ open: () => void } | null>(null)
 /** 日期 / 时间控件的目标字段、回填毫秒值与组件实例 */
@@ -156,8 +149,7 @@ async function load() {
     if (!store.me) {
       await store.loadMe()
     }
-    const [, species] = await Promise.all([loadUnits(), fetchSpeciesOptions()])
-    speciesOptions.value = species
+    await loadUnits()
     if (mode.value === 'new') {
       form.value = emptyOrganoidForm()
       if (isInternal.value) {
@@ -170,9 +162,7 @@ async function load() {
         // 外部新增：来源单位默认带档案里**绑定**的单位（待核验 / 已核验才算；UI:mp.organoid.form）；
         // 只有自填单位名的按手填（不带 id —— 后端只收本人绑定单位的 id）
         const bound = boundUnitOf(store.ext)
-        form.value.sourceUnitId = bound ? bound.unitId : null
         form.value.sourceUnitName = bound ? bound.unitName : unitDisplay(store.ext)
-        manualUnit.value = !bound && !!form.value.sourceUnitName
       }
       await loadHints()
       return
@@ -186,16 +176,6 @@ async function load() {
       : await fetchExtSampleDetail(organoidId.value)
     detail.value = data
     form.value = toOrganoidFormValue(data)
-    // ★ V01 同口径：外部详情的 VO 不带 sourceUnitId → 这里按名字对回 id，**只在面板能选的单位里对**
-    //   （外部 = 本人绑定的那一个；内部 = 全部启用单位）。否则外部改后重提会把库里原有的单位 id 洗成空。
-    //   名字对不上任何单位才算「手动填写」。
-    if (form.value.sourceUnitId === null) {
-      form.value.sourceUnitId = sourceUnitIdFor(
-        form.value.sourceUnitName,
-        unitOptions.value.map(unit => ({ id: unit.unitId, name: unit.unitName })),
-      )
-    }
-    manualUnit.value = form.value.sourceUnitId === null && !!form.value.sourceUnitName.trim()
     await loadHints()
   }
   catch {
@@ -239,6 +219,12 @@ function placeholderOf(key: OrganoidFieldKey): string | undefined {
   if (key === 'passage') {
     return '选填，如 P3'
   }
+  if (key === 'sourceUnitName') {
+    return '请输入来源单位名称'
+  }
+  if (key === 'species') {
+    return '请输入种属'
+  }
   return undefined
 }
 
@@ -264,16 +250,8 @@ function onPick(spec: OrganoidFieldSpec) {
   if (!editable.value) {
     return
   }
-  if (spec.key === 'species') {
-    speciesSheetRef.value?.open()
-    return
-  }
   if (spec.key === 'operatorName') {
     staffSheetRef.value?.open()
-    return
-  }
-  if (spec.control === 'select') {
-    unitSheetRef.value?.open()
     return
   }
   pickerField.value = spec.key
@@ -307,26 +285,19 @@ function formatMs(ms: number, type: 'date' | 'datetime'): string {
   return `${date} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
 }
 
-/**
- * 来源单位面板里列哪些单位（与后端同口径，V01）：内部 = 全部启用单位；
- * 外部 = **只有本人绑定的那一个**（后端只收本人绑定单位的 id，列全部单位会让人选到别的单位被 400）。
- */
-const unitOptions = computed<SelectorUnit[]>(() => unitOptionsFor(store.identity, units.value, store.ext))
-
-/** 外部档案里还没有绑定单位时，面板里给的一句话 */
-const unitEmptyHint = computed(() => (isInternal.value ? '' : '档案里还没有绑定单位：可以手动填写，也可以先到「我的 → 单位与组别」补充'))
-
-// 选了列表里的单位：**id 与名字一起带上**（名字是快照，导出那一列读的就是它）
-function pickUnit(unit: SelectorUnit) {
-  form.value.sourceUnitId = unit.unitId
-  form.value.sourceUnitName = unit.unitName
-  manualUnit.value = false
+function currentUnitId(): string | number | null {
+  const options = unitOptionsFor(store.identity, units.value, store.ext)
+  const candidates = options.map(unit => ({ id: unit.unitId, name: unit.unitName }))
+  if (isInternal.value && detail.value?.sourceUnitId != null) {
+    candidates.unshift({ id: detail.value.sourceUnitId, name: detail.value.sourceUnitName ?? '' })
+  }
+  return sourceUnitIdFor(form.value.sourceUnitName, candidates)
 }
 
-// 「列表里没有，手动填写」：清掉 id，只留名字（后端按名字落快照）
-function pickManualUnit() {
-  form.value.sourceUnitId = null
-  manualUnit.value = true
+function changeKind(value: string) {
+  if (value === 'tissue' && editable.value && mode.value === 'new' && !saving.value) {
+    switchIntakeKind('/pages/sample/form', leave)
+  }
 }
 
 /** 外部还没有来源单位（新用户、档案里没绑定单位）：可以手填，或去「我的 → 单位与组别」补充 */
@@ -374,7 +345,7 @@ async function submit() {
   }
   if (!form.value.sourceUnitName.trim()) {
     if (isInternal.value) {
-      uni.showToast({ title: '请选择来源单位', icon: 'none' })
+      uni.showToast({ title: '请填写来源单位', icon: 'none' })
     }
     else {
       guideToUnitGroup()
@@ -391,16 +362,17 @@ async function submit() {
       return
     }
   }
+  const values = { ...form.value, sourceUnitId: currentUnitId() }
   saving.value = true
   // 成功后按钮一直禁用到离开本页（UX 测试 MP-01：原来 finally 先复位，600ms 空窗里连点会重复建一条）
   let done = false
   try {
     if (mode.value === 'new') {
       if (isInternal.value) {
-        await createIntSample(internalOrganoidPayload(form.value))
+        await createIntSample(internalOrganoidPayload(values))
       }
       else {
-        await createExtOrganoid(externalOrganoidPayload(form.value))
+        await createExtOrganoid(externalOrganoidPayload(values))
       }
       uni.showToast({ title: '已提交', icon: 'none' })
     }
@@ -408,11 +380,11 @@ async function submit() {
       // ★ 修改模式走 PUT（不是再 POST 一次 —— 会撞内部编号唯一性）。
       //   且**不带 sampleKind**：类别是这条记录的类目身份，不是可改字段（issue #105）——
       //   带上它会让「点错行进来保存」把一条组织样本静默改判成类器官（后端同口径 400 兜底）。
-      await updateIntSample({ id: organoidId.value, ...internalOrganoidPatch(form.value) })
+      await updateIntSample({ id: organoidId.value, ...internalOrganoidPatch(values) })
       uni.showToast({ title: '已保存', icon: 'none' })
     }
     else {
-      await updateExtOrganoid(organoidId.value, externalOrganoidPayload(form.value))
+      await updateExtOrganoid(organoidId.value, externalOrganoidPayload(values))
       uni.showToast({ title: '已保存', icon: 'none' })
     }
     done = true
@@ -458,6 +430,9 @@ async function submit() {
 
       <view class="lqg-gl">送检信息</view>
       <view class="org__group">
+        <FieldRow v-if="mode === 'new'" label="样本类别" control="seg" required marker-side="after">
+          <SegButtons :options="intakeKinds" model-value="organoid" :disabled="saving" @update:model-value="changeKind" />
+        </FieldRow>
         <FieldRow
           v-for="spec in sendSpecs"
           :key="spec.key"
@@ -517,15 +492,6 @@ async function submit() {
       </button>
     </view>
 
-    <!-- 种属：底部弹框（CR-20261009-18）—— 一个输入框既搜常用值、又能直接「使用」列表里没有的 -->
-    <SpeciesSheet
-      ref="speciesSheetRef"
-      :model-value="form.species"
-      :options="speciesOptions"
-      :disabled="!editable"
-      @update:model-value="(v: string) => setField('species', v)"
-    />
-
     <!-- 操作人：底部弹框从内部人员名单里选（CR-20261012-22） -->
     <StaffSheet
       ref="staffSheetRef"
@@ -533,20 +499,6 @@ async function submit() {
       :model-value="{ id: form.operatorId, name: form.operatorName }"
       :disabled="!editable"
       @update:model-value="onOperatorPicked"
-    />
-
-    <!-- 来源单位：底部弹框（内部 = 全部启用单位；外部 = 本人绑定的单位；都能手填） -->
-    <SourceUnitSheet
-      ref="unitSheetRef"
-      :units="unitOptions"
-      :unit-id="form.sourceUnitId"
-      :unit-name="form.sourceUnitName"
-      :manual="manualUnit"
-      :disabled="!editable"
-      :empty-hint="unitEmptyHint"
-      @pick="pickUnit"
-      @manual="pickManualUnit"
-      @update:unit-name="(v: string) => form.sourceUnitName = v"
     />
 
     <wd-datetime-picker

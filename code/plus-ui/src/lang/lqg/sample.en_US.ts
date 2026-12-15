@@ -114,6 +114,10 @@ export default {
     internal: 'Internal',
     external: 'External'
   },
+  entry: {
+    unitRequired: 'Enter the source unit name',
+    species: 'Enter a species'
+  },
   kind: {
     tissue: 'Tissue',
     organoid: 'Organoid'
@@ -195,7 +199,7 @@ export default {
     sampleKind: 'Kind',
     sourceUnit: 'Source unit',
     sourceUnitName: 'Source unit name',
-    sourceUnitPlaceholder: 'Fill the unit name here when there is no option',
+    sourceUnitPlaceholder: 'Enter the source unit name',
     donorName: 'Donor name',
     gender: 'Gender',
     age: 'Age',

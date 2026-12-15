@@ -139,7 +139,9 @@ public class ExtUserVerifyService {
             clearSelfInput = false;
         }
 
-        requireUnitAndGroupMatch(unitId, groupId, groupId != null && groupId.equals(profile.getGroupId()));
+        boolean existingBinding = unitId != null && unitId.equals(profile.getUnitId())
+            && groupId != null && groupId.equals(profile.getGroupId());
+        requireUnitAndGroupMatch(unitId, groupId, existingBinding);
 
         // ★ 用 UpdateWrapper 而不是 updateById：MyBatis-Plus 的 updateById 默认忽略 null 字段
         //   （FieldStrategy.NOT_NULL），`reject_reason` 与「自填名清空」都清不掉 ——
@@ -230,7 +232,7 @@ public class ExtUserVerifyService {
         if (unitId == null || groupId == null) {
             throw new ServiceException("核验通过前必须确定单位与组别（unit_id / group_id 都不能为空）");
         }
-        SourceUnit unit = unitQueryService.findUnit(unitId);
+        SourceUnit unit = existingBinding ? unitQueryService.findHistoricalUnit(unitId) : unitQueryService.findUnit(unitId);
         if (unit == null) {
             throw new ServiceException("单位不存在");
         }

@@ -98,7 +98,7 @@ public class ExtProfileQueryService {
         if (!ExtBindStateMachine.PENDING.equals(status) && !ExtBindStateMachine.VERIFIED.equals(status)) {
             return null;
         }
-        return unitQueryService.findUnit(profile.getUnitId());
+        return unitQueryService.findHistoricalUnit(profile.getUnitId());
     }
 
     /**

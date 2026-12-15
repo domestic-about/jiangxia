@@ -190,9 +190,8 @@ public class SampleVerifyService {
             String kind = SampleKindRules.normalize(sample.getSampleKind());
             // 送检段的必填与格式（外部口径：组织样本多一个供体姓名必填），任何写库之前
             SubmitSegmentRules.throwIfAny(SubmitSegmentRules.submitViolations(kind, fields, Writer.EXTERNAL));
-            // 单位归属已由调用方（ExtSampleSubmitService）按「外部只能挂自己可用的单位」定好；
-            // 这里只把 id 换成单位表的当前名称快照（同一份写法）
-            UnitRef unit = segmentWriter.resolveInternalUnit(fields.getSourceUnitId(), fields.getSourceUnitName());
+            // ExtSampleSubmitService 已确认归属并刷新名称快照。
+            UnitRef unit = new UnitRef(fields.getSourceUnitId(), fields.getSourceUnitName());
             LambdaUpdateWrapper<Sample> patch = new LambdaUpdateWrapper<Sample>()
                 .eq(Sample::getId, sampleId)
                 // 用 `update(null, wrapper)` 时必须显式补 update_by / update_time：MP 的 updateFill
@@ -235,7 +234,7 @@ public class SampleVerifyService {
         }
         String kind = SampleKindRules.normalize(sample.getSampleKind());
         SubmitSegmentRules.throwIfAny(SubmitSegmentRules.submitViolations(kind, seg, Writer.INTERNAL));
-        UnitRef unit = segmentWriter.resolveInternalUnit(seg.getSourceUnitId(), seg.getSourceUnitName());
+        UnitRef unit = segmentWriter.resolveInternalUnitForUpdate(seg.getSourceUnitId(), seg.getSourceUnitName(), sample);
         return new SegmentWrite(kind, seg, unit);
     }
 

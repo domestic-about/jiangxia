@@ -186,7 +186,7 @@ class ExtOrganoidPassageContractTest {
                 });
             SourceUnitMapper unitMapper = (SourceUnitMapper) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class<?>[]{SourceUnitMapper.class}, (proxy, method, args) -> {
-                    if ("selectById".equals(method.getName())) {
+                    if ("selectById".equals(method.getName()) || "selectHistoricalById".equals(method.getName())) {
                         return Long.valueOf(9000009001L).equals(args[0]) ? unitA() : null;
                     }
                     throw new UnsupportedOperationException(method.getName());

@@ -6,7 +6,7 @@
 export default {
   unit: {
     title: 'Source Units and Groups',
-    subtitle: 'Disabled units and groups are hidden from the mini-app picker. Deleting a disabled group frees its name for reuse within the unit.',
+    subtitle: 'Disabled units and groups are hidden from the mini-app picker. You can delete a disabled unit or group and reuse its name.',
     refresh: 'Refresh',
     addUnit: 'New Unit',
 
@@ -53,7 +53,9 @@ export default {
     groupEnabled: 'Group enabled',
     groupDisabled: 'Group disabled',
     toggleUnitConfirm: 'Set unit "{name}" to {action}? A disabled unit stops appearing in the mini-app picker; bound people are unaffected.',
-    removeGroup: 'Delete',
+    remove: 'Delete',
+    removeUnitConfirm: 'Delete the disabled source unit “{name}”? Its groups will be hidden from the management list. Existing groups, members and samples will remain linked to the original unit. The unit name can be reused.',
+    unitRemoved: 'Source unit deleted',
     removeGroupConfirm: 'Delete the disabled group “{name}”? Its name will be available for reuse. Existing members and historical records will stay linked to the original group.',
     groupRemoved: 'Group deleted',
     toggleGroupConfirm: 'Set group "{name}" to {action}? A disabled group stops appearing in the mini-app picker; bound people are unaffected.'

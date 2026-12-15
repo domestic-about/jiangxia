@@ -133,7 +133,7 @@ public class SampleService {
             if (StringUtils.isNotBlank(bo.getInternalNo())) {
                 requireInternalNoUnique(bo.getInternalNo(), exists.getId());
             }
-            UnitRef unit = segmentWriter.resolveInternalUnit(bo.getSourceUnitId(), bo.getSourceUnitName());
+            UnitRef unit = segmentWriter.resolveInternalUnitForUpdate(bo.getSourceUnitId(), bo.getSourceUnitName(), exists);
             // 操作人：带了账号 id 以它为准；只带名字（旧版客户端）按名单对一次，对不上就只存文字
             StaffRef operator = staffDirectory.resolve("操作人", bo.getOperatorId(), bo.getOperatorName(),
                 StaffRef.of(exists.getOperatorId(), exists.getOperatorName()));

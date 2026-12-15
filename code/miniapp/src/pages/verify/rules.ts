@@ -97,8 +97,6 @@ export const SAMPLE_LABEL: Record<SampleFieldKey, string> = {
 export type SampleControl = 'text' | 'date' | 'datetime' | 'select' | 'seg' | 'textarea'
 
 const SAMPLE_CONTROL: Partial<Record<SampleFieldKey, SampleControl>> = {
-  sourceUnitName: 'select',
-  species: 'select',
   // 操作人：底部弹框从内部人员名单里选（StaffSheet，CR-20261012-22）
   operatorName: 'select',
   gender: 'seg',
@@ -305,11 +303,11 @@ export function sampleVerifyBody(
  */
 export function sampleProblem(kind: SampleKind, action: VerifyAction, now: VerifySampleForm, reason = ''): string {
   if (!now.sourceUnitName.trim()) {
-    return '请选择来源单位'
+    return '请填写来源单位'
   }
   // 种属（CR-20261009-18）：老记录没有种属的，核验时要补选（后端送检段同样查）
   if (!now.species.trim()) {
-    return '请选择种属'
+    return '请填写种属'
   }
   if (kind === 'organoid' && !now.organoidType.trim()) {
     return '请填类器官类型'

@@ -49,6 +49,7 @@
 | `GET /mp/int/staff-grant/candidate?phone=…`、`POST /mp/int/staff-grant` | 小程序按手机号授权已登录的同事（CR-20261202-34），仅普通内部人员和实验室管理员可操作 | 查询返回 `{userId,name}`，提交 `{userId,phone}` 并复核同一账号、有效手机号绑定、唯一外部角色与空工作台密码。成功后原账号挂普通内部角色，原微信绑定保留，重新登录生效。已设置工作台密码的账号由管理员在工作台授权。 |
 | `GET /lqg/staff/options`、`GET /mp/int/staff/options` | 「选人」用的内部人员名单（CR-20261012-22）：四张表上的操作人 / 包埋人 / 冻存人从这里选 | `data:[{userId, name}, …]`，按姓名排序 = 带内部角色（`lqg_admin` / `lqg_internal`）且账号未停用的人；**只有账号 id 与姓名**（不带手机号、角色）。鉴权是内部角色闸（工作台那条 `lqg_admin` / `lqg_internal` / `superadmin` 任一，小程序那条 `lqg_internal`），**每个内部人员都能调、不要权限串**；外部账号 `code=403`。每次现查不缓存（管理员刚授权的人马上在名单里）。`userId` 超出 JS 安全整数时按字符串下发，回传时原样带回 |
 | `GET/POST/PUT /lqg/auth/unit`、`/lqg/auth/group` | 单位、组别维护 | 组别列表带 `verifiedCount` |
+| `DELETE /lqg/auth/unit/{unitId}` | 删除已停用来源单位，需要 `lqg:auth:unit:remove` | 软删除后释放单位名称，管理列表隐藏所属组别。原组别、人员档案及样本保留原单位 ID。 |
 | `DELETE /lqg/auth/group/{groupId}` | 删除已停用组别，需要 `lqg:auth:group:remove` | 软删除后释放同单位内的组别名称。人员档案和历史记录保留原组别 ID，新建同名组别使用独立 ID。 |
 | `GET /lqg/auth/ext-user/access` | 小程序审核入口能力检测（CR-20261113-30）；内部身份且同时具备`lqg:auth:extuser:list`、`lqg:auth:extuser:verify`，CR-20261113-31确认所有内部人员角色均具备这两项原权限，并非只限管理员；不增加合作单位技术角色 | `R<Boolean>`，允许返回true，无权限业务码403；列表及核验接口仍各自校验权限 |
 | `GET /lqg/auth/ext-user/list`、`PUT /lqg/auth/ext-user/{userId}/verify` | 外部用户与组别核验 | verify：`{action:"approve"\|"reject", unitId?, groupId?, createUnit?, createGroup?, reason?}` |

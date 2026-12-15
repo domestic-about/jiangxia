@@ -67,7 +67,7 @@ describe('类器官内部提交体', () => {
 
   it('修改模式的调用点用的是 patch（不是 payload）', () => {
     const src = readFileSync(fileURLToPath(new URL('./form.vue', import.meta.url)), 'utf8')
-    expect(src).toMatch(/updateIntSample\(\{ id: organoidId\.value, \.\.\.internalOrganoidPatch\(form\.value\) \}\)/)
+    expect(src).toMatch(/updateIntSample\(\{ id: organoidId\.value, \.\.\.internalOrganoidPatch\(values\) \}\)/)
     expect(src).not.toMatch(/updateIntSample\(\{ id: organoidId\.value, \.\.\.internalOrganoidPayload/)
   })
 

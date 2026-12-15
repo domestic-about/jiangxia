@@ -4,10 +4,13 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.domain.R;
+import org.dromara.common.log.annotation.Log;
+import org.dromara.common.log.enums.BusinessType;
 import org.dromara.lqg.auth.group.domain.bo.SourceUnitBo;
 import org.dromara.lqg.auth.group.domain.bo.StatusBo;
 import org.dromara.lqg.auth.group.domain.vo.SourceUnitVo;
 import org.dromara.lqg.auth.group.service.SourceUnitService;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -26,11 +29,8 @@ import java.util.List;
  * POST /lqg/auth/unit             新增
  * PUT  /lqg/auth/unit/{id}        改名 / 改备注
  * PUT  /lqg/auth/unit/{id}/status 启用 / 停用
+ * DELETE /lqg/auth/unit/{id}      删除已停用单位
  * </pre>
- *
- * <p>★ 契约里写的 `DELETE` **本票不做**：单位不物理删（ticket §2.2 与 §1 的「启用 / 停用」口径），
- * 删掉会静默毁掉已绑定外部用户的可见范围。启停走 {@code PUT …/status}，按钮权限串是
- * {@code lqg:auth:unit:toggle}（不是 {@code …:remove}）。这条与契约的字面差异记在完工报告里。
  *
  * @author AUTH-GROUP-001
  */
@@ -76,6 +76,14 @@ public class SourceUnitController {
     @PutMapping("/{unitId}/status")
     public R<Void> toggleStatus(@PathVariable Long unitId, @Valid @RequestBody StatusBo bo) {
         sourceUnitService.toggleStatus(unitId, bo.getStatus());
+        return R.ok();
+    }
+
+    @SaCheckPermission("lqg:auth:unit:remove")
+    @Log(title = "来源单位删除", businessType = BusinessType.DELETE)
+    @DeleteMapping("/{unitId}")
+    public R<Void> remove(@PathVariable Long unitId) {
+        sourceUnitService.removeDisabled(unitId);
         return R.ok();
     }
 
