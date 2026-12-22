@@ -50,6 +50,9 @@ public class CryoBatch extends BaseEntity {
     /** 本批次的手填样本编号；有值时未关联主档。 */
     private String manualSampleNo;
 
+    /** 批次手填种属；空值沿用关联样本。 */
+    private String species;
+
     /**
      * 冻存样品名称（如 {@code hli39-GZ-N-P3-EM2-2e5}）：<b>手填，系统不解析、不自动拼</b>
      * （选样本后用「内部编号-」预填由前端做，ticket §0 口径复述 3）

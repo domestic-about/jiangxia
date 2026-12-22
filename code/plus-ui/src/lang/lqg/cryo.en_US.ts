@@ -116,6 +116,8 @@ export default {
   },
 
   drawer: {
+    speciesPlaceholder: 'Species (optional)',
+    speciesDefault: 'Default: {species}, or type',
     passageCycle: 'Passage cycle',
     passageCyclePlaceholder: 'Days (optional)',
     passageCycleInvalid: 'Enter a valid passage cycle in whole days',

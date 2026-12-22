@@ -61,8 +61,10 @@ export interface CryoBatchVO {
   internalNo?: string | null;
   submitNo?: string | null;
   sourceUnitName?: string | null;
-  /** 所挂样本的种属（读时带出，本表不存；CR-20261009-18） */
+  /** 手填种属优先，未填时沿用关联样本。 */
   species?: string | null;
+  recordedSpecies?: string | null;
+  sampleSpecies?: string | null;
   sampleVerifyStatus?: string | null;
   /** 所挂样本的类别 tissue / organoid（读时带出）——「内部编号」点回样本时决定回哪一页 */
   sampleKind?: string | null;
@@ -100,7 +102,7 @@ export interface CryoQuery {
   pageSize?: number;
   /** 内部编号（所挂样本的，等值） */
   internalNo?: string | null;
-  /** 种属（所挂样本的，等值；__none__ = 样本还没填，CR-20261009-18） */
+  /** 冻存批次的实际种属（等值；__none__ = 未填）。 */
   species?: string | null;
   /** 冻存样品名称（模糊） */
   cryoName?: string | null;
@@ -123,6 +125,7 @@ export interface CryoBatchForm {
   id?: string | number | null;
   sampleId?: string | number | null;
   manualSampleNo?: string | null;
+  species?: string | null;
   cryoName?: string | null;
   passage?: string | null;
   passageCycleDays?: number | null;

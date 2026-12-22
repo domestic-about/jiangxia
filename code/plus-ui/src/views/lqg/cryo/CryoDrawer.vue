@@ -37,6 +37,7 @@
                   filterable
                   reserve-keyword
                   :remote-method="searchSamples"
+                  @change="onSampleChange"
                   :loading="sampleSearching"
                   :placeholder="t('lqg.cryo.drawer.samplePlaceholder')"
                   class="lqg-cryo-drawer__control"
@@ -54,11 +55,14 @@
               </div>
             </el-form-item>
           </el-col>
-          <!-- 种属（CR-20261009-18）：是样本的属性，随所挂样本带出、这里不改 -->
           <el-col :span="12">
-            <el-form-item :label="t('lqg.species.label')">
-              <span>{{ speciesText(sampleSpecies) }}</span>
-              <span v-if="!manualEntry" class="lqg-cryo-drawer__muted"> · {{ t('lqg.species.fromSample') }}</span>
+            <el-form-item :label="t('lqg.species.label')" prop="species">
+              <el-input
+                v-model="form.species"
+                :placeholder="sampleSpecies ? t('lqg.cryo.drawer.speciesDefault', { species: sampleSpecies }) : t('lqg.cryo.drawer.speciesPlaceholder')"
+                maxlength="50"
+                clearable
+              />
             </el-form-item>
           </el-col>
 
@@ -178,7 +182,7 @@ import { failText } from './flow';
 import { useI18n } from 'vue-i18n';
 import { useCloseGuard } from '@/utils/lqgCloseGuard';
 import { normalizePassage } from '../sample/passage';
-import { speciesText } from '@/components/lqg/SpeciesSelect/species';
+import { normalizeSpecies, SPECIES_MAX } from '@/components/lqg/SpeciesSelect/species';
 
 /**
  * 冻存批次的新增 / 编辑抽屉（UI:admin.cryo.list：「新增 / 编辑用抽屉；初始支数可改」）。
@@ -213,6 +217,7 @@ const emptyForm = () => ({
   internalNo: null as string | null,
   submitNo: null as string | null,
   species: null as string | null,
+  sampleSpecies: null as string | null,
   cryoName: null as string | null,
   passage: null as string | null,
   passageCycleDays: '',
@@ -246,6 +251,15 @@ const rules = computed<ElFormRules>(() => ({
   sampleId: mode.value === 'create' ? [{ required: true, message: t('lqg.cryo.drawer.sampleRequired'), trigger: 'change' }] : [],
   manualSampleNo: [{ required: true, whitespace: true, message: t('lqg.cryo.drawer.manualSampleRequired'), trigger: 'blur' }],
   cryoName: [{ required: true, message: t('lqg.cryo.drawer.cryoNameRequired'), trigger: 'blur' }],
+  species: [
+    {
+      validator: (_rule: unknown, value: string | null, callback: (error?: Error) => void) => {
+        const species = normalizeSpecies(value);
+        callback(species && Array.from(species).length > SPECIES_MAX ? new Error(t('lqg.species.tooLong')) : undefined);
+      },
+      trigger: 'blur'
+    }
+  ],
   passage: [
     { required: true, message: t('lqg.cryo.drawer.passageRequired'), trigger: 'blur' },
     // 小写 p 先转大写再判（与类器官收样同一套 normalizePassage）；格式不对单独一句，不再说「必填」（工作台 UX 测试 WEB-18）
@@ -311,7 +325,7 @@ const openAdd = async (presetSample?: SampleVO | null) => {
   if (presetSample) {
     form.value.sampleId = presetSample.id;
     form.value.internalNo = presetSample.internalNo ?? null;
-    form.value.species = presetSample.species ?? null;
+    form.value.sampleSpecies = presetSample.species ?? null;
   }
   visible.value = true;
 };
@@ -332,7 +346,8 @@ const open = async (row: CryoBatchVO) => {
       manualSampleNo: detail.manualSampleNo ?? null,
       internalNo: detail.internalNo ?? null,
       submitNo: detail.submitNo ?? null,
-      species: detail.species ?? null,
+      species: detail.recordedSpecies ?? null,
+      sampleSpecies: detail.sampleSpecies ?? null,
       cryoName: detail.cryoName ?? null,
       passage: detail.passage ?? null,
       passageCycleDays: String(detail.passageCycleDays ?? ''),
@@ -371,20 +386,18 @@ const searchSamples = async (keyword: string) => {
 
 const sampleLabel = (sample: SampleVO) => [sample.internalNo, sample.submitNo, sample.species].filter(Boolean).join(' · ');
 
-/** 所挂样本的种属：新增时取下拉里选中的样本，修改时取详情（CR-20261009-18，只读） */
-const sampleSpecies = computed(() => {
-  if (manualEntry.value) return null;
-  if (mode.value === 'create') {
-    const picked = sampleOptions.value.find((s) => String(s.id) === String(form.value.sampleId));
-    return picked?.species ?? form.value.species;
-  }
-  return form.value.species;
-});
+const onSampleChange = (id: string | number) => {
+  const sample = sampleOptions.value.find((item) => String(item.id) === String(id));
+  form.value.sampleSpecies = sample?.species ?? null;
+};
+
+const sampleSpecies = computed(() => (manualEntry.value ? null : form.value.sampleSpecies));
 
 const payload = (): CryoBatchForm => ({
   id: form.value.id,
   sampleId: manualEntry.value ? null : form.value.sampleId,
   manualSampleNo: manualEntry.value ? (form.value.manualSampleNo?.trim() || null) : null,
+  species: normalizeSpecies(form.value.species),
   cryoName: form.value.cryoName,
   passage: normalizePassage(form.value.passage),
   passageCycleDays: form.value.passageCycleDays.trim() === '' ? null : Number(form.value.passageCycleDays),

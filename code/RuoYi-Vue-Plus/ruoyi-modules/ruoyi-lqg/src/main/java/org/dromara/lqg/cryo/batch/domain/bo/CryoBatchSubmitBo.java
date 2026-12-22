@@ -43,6 +43,9 @@ public class CryoBatchSubmitBo implements Serializable {
     /** 本批次的手填样本编号；有值时未关联主档。 */
     private String manualSampleNo;
 
+    @Schema(description = "批次种属，选填；留空沿用关联样本", maxLength = 50)
+    private String species;
+
     @Schema(description = "冻存样品名称（手填，系统不解析）")
     private String cryoName;
 

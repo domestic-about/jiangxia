@@ -19,6 +19,7 @@ import org.dromara.lqg.cryo.remind.service.CryoOverdueProperties;
 import org.dromara.lqg.cryo.remind.service.CryoOverdueService;
 import org.dromara.lqg.cryo.remind.sql.CryoOverdueSqlProvider;
 import org.dromara.lqg.sample.mapper.SampleMapper;
+import org.dromara.lqg.sample.domain.Sample;
 import org.dromara.lqg.sample.service.SampleNameResolver;
 import org.dromara.system.mapper.SysUserMapper;
 import org.junit.jupiter.api.BeforeAll;
@@ -186,6 +187,39 @@ class CryoEmptiedContractTest {
         assertEquals(Integer.valueOf(0), CryoQueryService.frozenDaysOf(today, today), "当天冻的 = 0 天");
         assertEquals(Integer.valueOf(40), CryoQueryService.frozenDaysOf(today.minusDays(40), today));
         assertNull(CryoQueryService.frozenDaysOf(null, today));
+    }
+
+    @Test
+    void effectiveSpeciesAndCycleAreExposedForLinkedAndManualBatches() {
+        CryoBatch linked = batch(3001L, LocalDate.now(), 5);
+        linked.setSampleId(1001L);
+        CryoBatch edited = batch(3002L, LocalDate.now(), 5);
+        edited.setSampleId(1001L);
+        edited.setSpecies("鸡");
+        CryoBatch manual = batch(3003L, LocalDate.now(), 5);
+        manual.setManualSampleNo("QA-CRYO");
+        manual.setSpecies("猪");
+        manual.setPassageCycleDays(7);
+        CryoBatch empty = batch(3004L, LocalDate.now(), 5);
+        Sample sample = new Sample();
+        sample.setId(1001L);
+        sample.setSpecies("人");
+        SampleMapper samples = (SampleMapper) Proxy.newProxyInstance(
+            SampleMapper.class.getClassLoader(), new Class<?>[]{SampleMapper.class},
+            (proxy, method, args) -> "selectBatchIds".equals(method.getName())
+                ? List.of(sample) : defaultValue(method.getReturnType()));
+        CryoQueryService service = new CryoQueryService(batchMapper(), flowMapper(Map.of()), samples,
+            new SampleNameResolver(userMapper()), overdueService(0L));
+        List<CryoBatchVo> vos = service.assemble(List.of(linked, edited, manual, empty), PROBE_DAYS);
+        assertEquals("人", vos.get(0).getSpecies());
+        assertNull(vos.get(0).getRecordedSpecies());
+        assertEquals("鸡", vos.get(1).getSpecies());
+        assertEquals("人", vos.get(1).getSampleSpecies());
+        assertEquals("鸡", vos.get(1).getRecordedSpecies());
+        assertEquals("猪", vos.get(2).getSpecies());
+        assertEquals("猪", vos.get(2).getRecordedSpecies());
+        assertEquals(7, vos.get(2).getPassageCycleDays());
+        assertNull(vos.get(3).getSpecies());
     }
 
     // ── 桩 ────────────────────────────────────────────────────────────────────

@@ -18,6 +18,7 @@ import org.dromara.lqg.cryo.batch.domain.bo.CryoBatchSubmitBo;
 import org.dromara.lqg.cryo.batch.mapper.CryoBatchMapper;
 import org.dromara.lqg.cryo.batch.mapper.CryoFlowMapper;
 import org.dromara.lqg.sample.domain.Sample;
+import org.dromara.lqg.sample.guard.SubmitSegmentRules;
 import org.dromara.lqg.sample.mapper.SampleMapper;
 import org.dromara.lqg.sample.verify.VerifyTransitions;
 import org.dromara.lqg.sample.domain.bo.PatchBody;
@@ -88,6 +89,7 @@ public class CryoBatchService {
             throw new ServiceException("请求体不能为空", 400);
         }
         String manualSampleNo = trimToNull(bo.getManualSampleNo());
+        String species = requireSpecies(bo.getSpecies());
         validateSampleReference(bo.getSampleId(), manualSampleNo);
         if (bo.getSampleId() != null) {
             requireValidSample(bo.getSampleId());
@@ -119,6 +121,7 @@ public class CryoBatchService {
             CryoBatch entity = new CryoBatch();
             entity.setSampleId(bo.getSampleId());
             entity.setManualSampleNo(manualSampleNo);
+            entity.setSpecies(species);
             entity.setCryoName(cryoName);
             entity.setPassage(passage);
             entity.setPassageCycleDays(passageCycleDays);
@@ -189,6 +192,9 @@ public class CryoBatchService {
             // ── 代数：传了就必须是 ^P\d{1,3}$（空值同样被拒）
             if (body.has("passage")) {
                 patch.set(CryoBatch::getPassage, CryoBalanceChecker.requirePassage(bo.getPassage()));
+            }
+            if (body.has("species")) {
+                patch.set(CryoBatch::getSpecies, requireSpecies(bo.getSpecies()));
             }
             if (body.has("passageCycleDays")) {
                 patch.set(CryoBatch::getPassageCycleDays, requirePassageCycleDays(bo.getPassageCycleDays()));
@@ -326,6 +332,14 @@ public class CryoBatchService {
 
     private static String trimToNull(String value) {
         return StringUtils.isBlank(value) ? null : value.trim();
+    }
+
+    private static String requireSpecies(String value) {
+        String species = trimToNull(value);
+        if (species != null && species.codePointCount(0, species.length()) > SubmitSegmentRules.MAX_SPECIES) {
+            throw new ServiceException("种属不能超过 " + SubmitSegmentRules.MAX_SPECIES + " 字", 400);
+        }
+        return species;
     }
 
     private static Integer requirePassageCycleDays(Integer days) {

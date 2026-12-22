@@ -131,6 +131,8 @@ export default {
 
   // ── 新增 / 编辑抽屉 ───────────────────────────────────────────────────────
   drawer: {
+    speciesPlaceholder: '种属（选填）',
+    speciesDefault: '默认：{species}，可填写',
     passageCycle: '传代周期',
     passageCyclePlaceholder: '选填天数',
     passageCycleInvalid: '请填写有效的传代周期天数（正整数）',

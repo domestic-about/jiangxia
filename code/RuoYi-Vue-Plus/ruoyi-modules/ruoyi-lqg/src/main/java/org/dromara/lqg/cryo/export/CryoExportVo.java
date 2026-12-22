@@ -107,11 +107,11 @@ public class CryoExportVo implements Serializable {
     private String remainingQty;
 
     /**
-     * 追加列（模板里没有，CR-20261009-18）：所挂样本的种属，排在「当前剩余/支」之后 ——
+     * 追加列（模板里没有，CR-20261009-18）：批次实际种属，排在「当前剩余/支」之后 ——
      * 与「代数」「当前剩余/支」同一条规则，追加列只挂在模板 9 列之后。
      */
     @ExcelProperty(value = "种属", index = 11)
-    @Schema(description = "所挂样本的种属；样本没填留空")
+    @Schema(description = "批次手填种属优先，关联样本兜底，均未填则留空")
     private String species;
 
     @ExcelProperty(value = "传代周期", index = 12)

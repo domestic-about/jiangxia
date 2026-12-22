@@ -133,6 +133,7 @@ async function load() {
     }
     if (mode.value === 'new') {
       form.value = emptyCryoForm()
+      sampleSpecies.value = ''
       // 冻存人默认带当前登录人（可改；在内部人员名单里就带上账号 id，CR-20261012-22）
       const me = defaultPerson(await fetchStaffOptions(), store.me?.userId, store.name)
       form.value.frozenById = me.id
@@ -149,7 +150,7 @@ async function load() {
     const data = await fetchIntCryoDetail(cryoId.value)
     detail.value = data
     form.value = toCryoFormValue(data)
-    sampleSpecies.value = String(data.species ?? '')
+    sampleSpecies.value = String(data.sampleSpecies ?? '')
   }
   catch {
     failed.value = true
@@ -159,7 +160,7 @@ async function load() {
   }
 }
 
-/** 所挂样本的种属（只读显示，CR-20261009-18） */
+/** 关联样本的默认种属；批次填写值优先。 */
 const sampleSpecies = ref('')
 
 /**
@@ -355,13 +356,14 @@ async function submit() {
           placeholder="请选择或填写"
           @pick="openSamplePicker"
         />
-        <!-- 种属（CR-20261009-18）：是样本的属性，选了样本就带出来；这里只读 -->
         <FieldRow
-          v-if="form.sampleId"
           label="种属"
           control="text"
-          readonly
-          :model-value="sampleSpecies || '—'"
+          :readonly="!editable"
+          :maxlength="50"
+          :model-value="editable ? form.species : (form.species || sampleSpecies)"
+          :placeholder="sampleSpecies ? '默认：' + sampleSpecies : '请填写种属（选填）'"
+          @update:model-value="(value: string) => form.species = value"
         />
 
         <FieldRow

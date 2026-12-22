@@ -195,6 +195,16 @@ class CryoExportContractTest {
     }
 
     @Test
+    void exportsEffectiveSpeciesAndPassageCycle() {
+        CryoBatchVo row = new CryoBatchVo();
+        row.setSpecies("鸡");
+        row.setPassageCycleDays(7);
+        CryoExportVo export = CryoExportService.toExportVo(row);
+        assertEquals("鸡", export.getSpecies());
+        assertEquals("每 7 天", export.getPassageCycle());
+    }
+
+    @Test
     @DisplayName("④ flagText：Y/N → 是/否；空 → 空格子；其它脏值原样带出；text 日期格式")
     void flagAndDateCells() {
         assertEquals("是", CryoExportService.flagText("Y"));

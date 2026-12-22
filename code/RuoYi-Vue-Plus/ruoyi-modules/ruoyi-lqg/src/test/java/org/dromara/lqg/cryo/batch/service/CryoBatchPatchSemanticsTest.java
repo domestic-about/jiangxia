@@ -147,6 +147,33 @@ class CryoBatchPatchSemanticsTest {
         assertEquals(1, fake.updates.size());
     }
 
+    @Test
+    void manualSampleSpeciesAndCycleAreStoredAndCanBeEdited() throws Exception {
+        Fake fake = new Fake();
+        fake.service().create(parse("""
+            {"manualSampleNo":"QA-CRYO","cryoName":"冻存批次","passage":"P3","freezeTime":"2026-12-22",
+             "initQty":5,"inMinus80":"Y","species":" 人 ","passageCycleDays":7}
+            """).value());
+        assertEquals("人", fake.inserts.get(0).getSpecies());
+        assertEquals(7, fake.inserts.get(0).getPassageCycleDays());
+
+        fake.service().update(parse("""
+            {"id":9000003003,"species":" 鸡 ","passageCycleDays":14}
+            """));
+        assertEquals("鸡", setValues(fake.updates.get(0)).get("species"));
+        assertEquals(14, setValues(fake.updates.get(0)).get("passage_cycle_days"));
+        fake.service().update(parse("{\"id\":9000003003,\"remark\":\"改备注\"}"));
+        assertFalse(setValues(fake.updates.get(1)).containsKey("species"));
+        fake.service().update(parse("{\"id\":9000003003,\"species\":\"  \"}"));
+        Map<String, Object> cleared = setValues(fake.updates.get(2));
+        assertTrue(cleared.containsKey("species") && cleared.get("species") == null);
+        CryoBatchSubmitBo tooLong = parse("{\"manualSampleNo\":\"QA\",\"cryoName\":\"冻存\","
+            + "\"passage\":\"P3\",\"freezeTime\":\"2026-12-22\",\"initQty\":5,\"inMinus80\":\"Y\"}").value();
+        tooLong.setSpecies("人".repeat(51));
+        assertThrows(ServiceException.class, () -> fake.service().create(tooLong));
+        assertEquals(1, fake.inserts.size());
+    }
+
     private static PatchBody<CryoBatchSubmitBo> parse(String json) throws Exception {
         return PatchBody.parse(MAPPER, MAPPER.readTree(json), CryoBatchSubmitBo.class);
     }

@@ -18,6 +18,7 @@ import type { LedgerFilters, LedgerRow } from '@/api/ledger'
 import { PAGE_SIZE } from '@/utils/paging'
 import { http } from '@/utils/request'
 import { personIdOf } from '@/utils/staff'
+import { SPECIES_MAX } from '@/utils/species'
 import { wasEdited } from '@/utils/edited'
 
 // ── 行 / 详情形状 ────────────────────────────────────────────────────────────
@@ -55,8 +56,10 @@ export interface CryoBatchRow extends LedgerRow {
   internalNo?: string | null
   submitNo?: string | null
   sourceUnitName?: string | null
-  /** 所挂样本的种属（读时带出，CR-20261009-18） */
+  /** 手填种属优先，未填时沿用所挂样本。 */
   species?: string | null
+  recordedSpecies?: string | null
+  sampleSpecies?: string | null
   createTime?: string | null
   updateTime?: string | null
   handlerName?: string | null
@@ -75,6 +78,7 @@ export interface CryoFormValue {
   /** 所挂样本 id（字符串形式） */
   sampleId: string
   manualSampleNo: string
+  species: string
   /** 选样本那一格显示什么（内部编号 · 送检单号）—— 只用于显示，不提交 */
   sampleLabel: string
   cryoName: string
@@ -101,6 +105,7 @@ export function emptyCryoForm(): CryoFormValue {
   return {
     sampleId: '',
     manualSampleNo: '',
+    species: '',
     sampleLabel: '',
     cryoName: '',
     passage: '',
@@ -136,6 +141,7 @@ export function toCryoFormValue(detail: Partial<CryoBatchRow> | null | undefined
   return {
     sampleId: str(detail.sampleId),
     manualSampleNo: str(detail.manualSampleNo),
+    species: str(detail.recordedSpecies),
     sampleLabel: str(detail.manualSampleNo) || [str(detail.internalNo), str(detail.submitNo)].filter(Boolean).join(' · '),
     cryoName: str(detail.cryoName),
     passage: str(detail.passage),
@@ -165,6 +171,7 @@ export function cryoPayload(form: CryoFormValue): Record<string, unknown> {
   return {
     sampleId: form.sampleId || null,
     manualSampleNo: form.manualSampleNo.trim() || null,
+    species: form.species.trim() || null,
     cryoName: form.cryoName.trim(),
     passage: form.passage.trim(),
     passageCycleDays: form.passageCycleDays.trim() === '' ? null : Number(form.passageCycleDays),
@@ -194,6 +201,9 @@ export function cryoPatch(id: string | number, form: CryoFormValue): Record<stri
 export function cryoFormProblem(form: CryoFormValue): string {
   if (!form.sampleId && !form.manualSampleNo.trim()) {
     return '请选择样本或填写样本编号'
+  }
+  if (Array.from(form.species.trim()).length > SPECIES_MAX) {
+    return `种属不能超过 ${SPECIES_MAX} 字`
   }
   if (!form.cryoName.trim()) {
     return '请填冻存样品名称'

@@ -23,7 +23,6 @@ import org.dromara.lqg.sample.domain.Sample;
 import org.dromara.lqg.sample.domain.bo.SampleQueryBo;
 import org.dromara.lqg.sample.mapper.SampleMapper;
 import org.dromara.lqg.auth.staff.directory.PersonKey;
-import org.dromara.lqg.sample.query.SampleSpeciesFilter;
 import org.dromara.lqg.sample.service.SampleNameResolver;
 import org.springframework.stereotype.Service;
 
@@ -296,10 +295,16 @@ public class CryoQueryService {
                 }
             });
         }
-        if (SampleQueryBo.SPECIES_NONE.equals(trim(q.getSpecies()))) {
-            wrapper.and(w -> SampleSpeciesFilter.bySampleId(w, q.getSpecies()).or().isNull(CryoBatch::getSampleId));
-        } else {
-            SampleSpeciesFilter.bySampleId(wrapper, q.getSpecies());
+        String species = trim(q.getSpecies());
+        if (StringUtils.isNotBlank(species)) {
+            // 与 toVo 的取值顺序一致：批次种属优先，无手填值则读取未删除的关联样本。
+            String effectiveSpecies = "COALESCE(t_lqg_cryo_batch.species, "
+                + "(SELECT s.species FROM t_lqg_sample s WHERE s.id = t_lqg_cryo_batch.sample_id AND s.del_flag = '0'))";
+            if (SampleQueryBo.SPECIES_NONE.equals(species)) {
+                wrapper.apply(effectiveSpecies + " IS NULL");
+            } else {
+                wrapper.apply(effectiveSpecies + " = {0}", species);
+            }
         }
         // 按人（CR-20261012-22）：冻存人，与操作人统计同一个口径
         PersonKey.apply(wrapper, CryoBatch::getFrozenById, CryoBatch::getFrozenBy, q.getFrozenByKey());
@@ -483,10 +488,12 @@ public class CryoQueryService {
         vo.setEmptied(CryoBalanceChecker.isEmptied(remaining));
         // 冻存到今天几天（小程序批次详情「-80℃ 暂存 · 冻存 N 天」）：与 overdueDays 同一个 today
         vo.setFrozenDays(frozenDaysOf(batch.getFreezeTime(), today));
+        vo.setRecordedSpecies(batch.getSpecies());
+        vo.setSampleSpecies(sample == null ? null : sample.getSpecies());
+        vo.setSpecies(batch.getSpecies() != null ? batch.getSpecies() : vo.getSampleSpecies());
         if (sample != null) {
             vo.setSubmitNo(sample.getSubmitNo());
             vo.setSourceUnitName(sample.getSourceUnitName());
-            vo.setSpecies(sample.getSpecies());
             vo.setSampleVerifyStatus(sample.getVerifyStatus());
             vo.setSampleKind(sample.getSampleKind());
         }

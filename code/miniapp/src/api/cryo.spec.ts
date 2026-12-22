@@ -287,3 +287,18 @@ describe('cryoPayload：转移至液氮时间随表单提交（飞书 2026-10-03
     expect(cryoPayload(f).toLn2Time).toBe('2026-09-25')
   })
 })
+
+describe('冻存批次手填种属', () => {
+  it('回显手填种属和传代周期，提交时保存或清空', () => {
+    const form = toCryoFormValue({ recordedSpecies: '鸡', sampleSpecies: '人', species: '鸡', passageCycleDays: 7 })
+    expect(form.species).toBe('鸡')
+    expect(cryoPayload({ ...form, species: ' 猪 ' })).toMatchObject({ species: '猪', passageCycleDays: 7 })
+    expect(cryoPatch('3001', { ...form, species: '' }).species).toBeNull()
+  })
+
+  it('关联样本的默认种属不会因编辑其他字段而固化成手填值', () => {
+    const form = toCryoFormValue({ sampleId: '1001', species: '人', sampleSpecies: '人', recordedSpecies: null })
+    expect(form.species).toBe('')
+    expect(cryoPatch('3001', form).species).toBeNull()
+  })
+})
