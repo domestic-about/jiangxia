@@ -8,7 +8,7 @@ import { personIdOf } from '@/utils/staff'
 // 权威是后端（本文件只让用户少跑一趟）：
 //   样本 `PUT /lqg/sample/{id}/verify` → `SampleVerifyService`（判有效：收样日期 + 内部编号必填、内部编号全库唯一；
 //     判无效：原因必填 ≤ 200 字）+ `SubmitSegmentRules`（送检段：来源单位、组织类型 / 类器官类型必填）；
-//   石蜡包埋 `PUT /lqg/embed/{id}/verify` → `EmbedVerifyService`（判有效：石蜡块编号必填且全库唯一、所挂样本已核验有效；
+//   石蜡包埋 `PUT /lqg/embed/{id}/verify` → `EmbedVerifyService`（判有效：石蜡块编号选填，非空时全库唯一，所挂样本已核验有效；
 //     判无效：原因必填；`fill` 判无效只收送检字段）。
 // 与工作台两个核验抽屉（`SampleDrawer.vue` / `EmbedDrawer.vue` + `verifyFill.ts`）逐项对齐；
 // 期望值在 `doc/verify/fixtures/verify-form-cases.json`，`rules.fixture.spec.ts` 逐例断。
@@ -438,7 +438,7 @@ export function embedVerifyBody(
   const body: Record<string, unknown> = { action }
   let keys = embedChanges(before, now)
   if (action === 'valid') {
-    body.paraffinBlockNo = now.paraffinBlockNo.trim()
+    body.paraffinBlockNo = now.paraffinBlockNo.trim() || null
   }
   else {
     body.reason = reason.trim()
@@ -466,8 +466,9 @@ export function embedProblem(action: VerifyAction, now: EmbedFormValue, sampleVa
     if (!sampleValid) {
       return '所挂样本还没核验有效，先核验样本'
     }
-    if (!now.paraffinBlockNo.trim()) {
-      return '请填石蜡块编号'
+    const blockNo = now.paraffinBlockNo.trim()
+    if (blockNo && Array.from(blockNo).length > 64) {
+      return '石蜡块编号不能超过 64 字'
     }
     return stainProblem(now.stainTypes, now.stainOther)
   }

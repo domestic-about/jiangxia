@@ -216,7 +216,7 @@ function markersPayload(form: EmbedFormValue): Array<Record<string, unknown>> {
 }
 
 /**
- * 内部**新增**提交体（`POST /mp/int/embed`）：内部录入直接有效、石蜡块编号必填，
+ * 内部**新增**提交体（`POST /mp/int/embed`）：内部录入直接有效，石蜡块编号选填。
  * 前两个工序时间由后端从样本带出（这里传了就用传的）。
  */
 export function internalEmbedPayload(form: EmbedFormValue): Record<string, unknown> {
@@ -225,7 +225,7 @@ export function internalEmbedPayload(form: EmbedFormValue): Record<string, unkno
     manualSampleNo: form.manualSampleNo.trim() || null,
     species: trimToNull(form.species),
     receiptKind: form.receiptKind || null,
-    paraffinBlockNo: form.paraffinBlockNo.trim(),
+    paraffinBlockNo: trimToNull(form.paraffinBlockNo),
     sampleType: form.sampleType.trim(),
     organoidSourceType: form.organoidSourceType.trim(),
     tissueReceiveTime: form.tissueReceiveTime || null,
@@ -255,7 +255,7 @@ export function internalEmbedPayload(form: EmbedFormValue): Record<string, unkno
  *   保存后库里也就清掉了（以前「清不掉」的边界已经没有了）。
  * ★ `stainTypes` / `markers` **总是带**：后端对这两个是「传了就整组替换」，
  *   而它们反映的就是页面上的当前选择（空数组 = 用户把它们都去掉了）。
- * ★ `paraffinBlockNo` 总是带：改编号撞到别的石蜡块会被后端拒（编号全库唯一）。
+ * ★ `paraffinBlockNo` 总是带：`null` 清空编号，非空时由后端校验全库唯一。
  */
 export function internalEmbedPatch(id: string, form: EmbedFormValue): Record<string, unknown> {
   return { id, ...internalEmbedPayload(form) }
@@ -473,12 +473,11 @@ function asEmbedRow(row: LedgerRow): EmbedLedgerRow {
 }
 
 /**
- * 冻结格主值 = **石蜡块编号**；外部提交还没核验的还没有编号 → 显示**送检单号**
- * （UI:mp.embed.list：外部提交还没核验的显示送检单号 +「待核验」）。
+ * 冻结格主值优先用石蜡块编号，留空时依次用送检单号、内部编号或「—」。
  */
 export function embedLedgerFrozen(row: LedgerRow): string {
   const r = asEmbedRow(row)
-  return str(r.paraffinBlockNo).trim() || str(r.submitNo).trim() || '—'
+  return str(r.paraffinBlockNo).trim() || str(r.submitNo).trim() || str(r.internalNo).trim() || '—'
 }
 
 /** 七个工序时间（+ 包埋人）的进度小圆点：填了几个亮几个 */
@@ -519,16 +518,16 @@ export function embedLedgerTone(row: LedgerRow): '' | 'pending' {
 
 // ── 历史编辑记录：一行怎么摘要 ───────────────────────────────────────────────
 
-/** 编号类：石蜡块编号优先；还没有编号（外部提交待核验 / 无效）用送检单号 +「待核验 / 无效」 */
+/** 石蜡块编号优先，留空时用送检单号或内部编号，并标出待核验或无效状态。 */
 export function embedHistoryCode(row: Partial<EmbedDetail>): string {
   const blockNo = str(row.paraffinBlockNo).trim()
   if (blockNo) {
     return blockNo
   }
-  const submitNo = str(row.submitNo).trim()
+  const sampleNo = str(row.submitNo).trim() || str(row.internalNo).trim()
   const status = str(row.verifyStatus)
   const label = status === 'pending' ? '待核验' : status === 'invalid' ? '无效' : ''
-  return submitNo ? `${submitNo} · ${label}` : label
+  return [sampleNo, label].filter(Boolean).join(' · ') || '—'
 }
 
 /** 摘要 = 样本类型 · 类器官来源类型 */

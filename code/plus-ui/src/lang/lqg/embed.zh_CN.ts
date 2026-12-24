@@ -153,8 +153,9 @@ export default {
 
     // 字段
     paraffinBlockNo: '石蜡块编号',
-    paraffinBlockNoPlaceholder: '如 T-E01-1（全库唯一）',
+    paraffinBlockNoPlaceholder: '选填，填写时须全库唯一（如 T-E01-1）',
     paraffinBlockNoRequired: '石蜡块编号必填',
+    paraffinBlockNoTooLong: '石蜡块编号不能超过 64 字',
     sampleType: '样本类型',
     organoidSourceType: '类器官来源类型',
     tissueReceiveTime: '组织/类器官收样时间',
@@ -185,7 +186,7 @@ export default {
     invalidReason: '无效原因',
     invalidReasonPlaceholder: '外部看得到这句话',
     invalidReasonRequired: '请写判无效的原因',
-    verifyHint: '判为有效要给石蜡块编号（全库唯一），之后照常补工序与染色；判为无效必须写原因。',
+    verifyHint: '判为有效时石蜡块编号选填，填写时须全库唯一。工序与染色可后续补填。判为无效时须填写原因。',
     saveValid: '判为有效并保存',
     saveInvalid: '判为无效',
     verifiedValid: '已判为有效',

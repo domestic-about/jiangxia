@@ -349,21 +349,21 @@ records:
     title: 石蜡包埋送样记录
     status: active
     body: |
-      一个样本可以有多个石蜡块。记录是陆续补填的：建块时只有石蜡块编号和样本，之后各工序做完一步填一步时间，
+      一个样本可以有多个石蜡块。记录是陆续补填的：建块时选择样本或手填样本编号，石蜡块编号可留空，之后各工序做完一步填一步时间，
       最后选染色和 marker 表达。石蜡块编号是实验室自己取的名字，也是对外展示包埋情况时用的标识。
-      2026-09-17 晚 Kevin 定外部也能填（CR-20260917-05）：合作单位挂自己送检过的样本提交送样，实验室核验有效时给石蜡块编号再往下补（step6、step7）。
+      2026-09-17 晚 Kevin 定外部也能填（CR-20260917-05）：合作单位挂自己送检过的样本提交送样，实验室核验判有效时可补石蜡块编号与工序信息（step6、step7）。
     steps:
       - id: FLOW:F-EMBED-01.step1
         label: 选样本建石蜡块
         actor: 内部人员(mp/admin)
-        action: 选择已核验有效的样本或手填样本编号 → 填石蜡块编号（全库唯一）；样本类型、类器官来源类型和种属可手填；种属选填，去首尾空白后最多 50 字，留空沿用关联样本；本条记录手选收样类别（组织 / 类器官），不由样本推断；关联样本时收样时间、处理时间自动带出且可改；手填编号时日期可自行填写（CR-20261209-37）
+        action: 选择已核验有效的样本或手填样本编号 → 可填石蜡块编号（去首尾空白后最多 64 字且全库唯一，CR-20261224-44）；样本类型、类器官来源类型和种属可手填；种属选填，去首尾空白后最多 50 字，留空沿用关联样本；本条记录手选收样类别（组织 / 类器官），不由样本推断；关联样本时收样时间、处理时间自动带出且可改；手填编号时日期可自行填写（CR-20261209-37）
         writes: [FIELD:t_lqg_embed.sample_id, FIELD:t_lqg_embed.manual_sample_no, FIELD:t_lqg_embed.paraffin_block_no, FIELD:t_lqg_embed.sample_type, FIELD:t_lqg_embed.organoid_source_type, FIELD:t_lqg_embed.species, FIELD:t_lqg_embed.receipt_kind, FIELD:t_lqg_embed.tissue_receive_time, FIELD:t_lqg_embed.tissue_process_time]
         produces: 一条包埋记录，可后续补填工序时间
       - id: FLOW:F-EMBED-01.step2
         label: 陆续补填工序时间
         actor: 内部人员(mp/admin)
-        action: 琼脂糖包埋样本时间、包埋人、脱水时间、琼脂糖包埋样本送样时间、石蜡包埋时间、切片时间，做完一步填一步，全部允许留空；也可修改种属，省略则沿用原手填值，传空则恢复关联样本种属
-        writes: [FIELD:t_lqg_embed.species, FIELD:t_lqg_embed.agarose_embed_time, FIELD:t_lqg_embed.embed_by, FIELD:t_lqg_embed.embed_by_id, FIELD:t_lqg_embed.dehydrate_time, FIELD:t_lqg_embed.agarose_send_time, FIELD:t_lqg_embed.paraffin_embed_time, FIELD:t_lqg_embed.section_time]
+        action: 琼脂糖包埋样本时间、包埋人、脱水时间、琼脂糖包埋样本送样时间、石蜡包埋时间、切片时间，做完一步填一步，全部允许留空；石蜡块编号可修改或清空，省略沿用原值，传 null 或空白清空，填写时最多 64 字且全库唯一；也可修改种属，省略则沿用原手填值，传空则恢复关联样本种属
+        writes: [FIELD:t_lqg_embed.paraffin_block_no, FIELD:t_lqg_embed.species, FIELD:t_lqg_embed.agarose_embed_time, FIELD:t_lqg_embed.embed_by, FIELD:t_lqg_embed.embed_by_id, FIELD:t_lqg_embed.dehydrate_time, FIELD:t_lqg_embed.agarose_send_time, FIELD:t_lqg_embed.paraffin_embed_time, FIELD:t_lqg_embed.section_time]
         produces: 记录逐步完整
       - id: FLOW:F-EMBED-01.step3
         label: 选染色与 marker 表达
@@ -400,12 +400,12 @@ records:
           工作台「石蜡包埋」页待核验的行置顶浅黄 → 核验抽屉；2026-09-24 起小程序内部人员也能核验（CR-20260924-10，甲方第 20 行）：
           首页「待处理」或内部管理表格点待核验的那一条进核验页，调同一个 PUT /lqg/embed/{id}/verify、同一份规则，fill 只带改过的键；
           所挂样本还没核验有效时「判为有效并保存」置灰，并给「先去核验样本」入口。
-          判有效必须填石蜡块编号（全库唯一）且所挂样本已核验有效；
+          判有效时所挂样本须已核验有效；石蜡块编号走顶层 paraffinBlockNo，省略或传 null / 空白时保存为 null，填写时去首尾空白后最多 64 字且全库唯一（CR-20261224-44）；
           抽屉里补填的工序时间、包埋人、染色、marker、操作人、备注以及样本类型、类器官来源类型、种属的更正，与核验结论同一事务保存，校验同石蜡包埋修改，被拒则库里不变。
           判无效必须写原因，只保存原因与样本类型、类器官来源类型、种属的更正；实验室补填项不保存，界面在原因弹窗里明说（CR-20260923-09）。
           合法转移同样本主档：pending→valid、pending→invalid、invalid→pending（外部重提）、invalid→valid；内部录入的直接 valid
         writes: [FIELD:t_lqg_embed.verify_status, FIELD:t_lqg_embed.verify_by, FIELD:t_lqg_embed.verify_time, FIELD:t_lqg_embed.invalid_reason, FIELD:t_lqg_embed.paraffin_block_no, FIELD:t_lqg_embed.sample_type, FIELD:t_lqg_embed.organoid_source_type, FIELD:t_lqg_embed.species, FIELD:t_lqg_embed.receipt_kind, FIELD:t_lqg_embed.tissue_receive_time, FIELD:t_lqg_embed.tissue_process_time, FIELD:t_lqg_embed.agarose_embed_time, FIELD:t_lqg_embed.embed_by, FIELD:t_lqg_embed.embed_by_id, FIELD:t_lqg_embed.dehydrate_time, FIELD:t_lqg_embed.agarose_send_time, FIELD:t_lqg_embed.paraffin_embed_time, FIELD:t_lqg_embed.section_time, FIELD:t_lqg_embed.stain_types, FIELD:t_lqg_embed.stain_other, FIELD:t_lqg_embed.operator_name, FIELD:t_lqg_embed.operator_id, FIELD:t_lqg_embed.remark, FIELD:t_lqg_embed_marker.marker_name, FIELD:t_lqg_embed_marker.expression]
-        produces: valid（有石蜡块编号）或 invalid（有原因）；工作台首页与内部人员小程序首页「待核验石蜡包埋送样」数字随之变化
+        produces: valid（石蜡块编号可空）或 invalid（有原因）；工作台首页与内部人员小程序首页「待核验石蜡包埋送样」数字随之变化
     related_reqs: [REQ-EMBED-001, REQ-EMBED-002, REQ-EMBED-003, REQ-EMBED-004, REQ-AUTH-006, REQ-AUTH-013, REQ-AUTH-015, REQ-SAMPLE-013]
 
   # ── CRYO 冻存 ───────────────────────────────────────────────────────────────

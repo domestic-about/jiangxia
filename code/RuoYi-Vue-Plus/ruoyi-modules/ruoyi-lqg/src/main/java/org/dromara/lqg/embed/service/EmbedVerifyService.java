@@ -33,9 +33,9 @@ import java.util.List;
  * invalid→valid；内部录入的直接 valid），判据只有 {@code check(from, to, actorIsInternal)} 一处。
  * 「自己写了一份少了某条转移」正是 ticket 的 counterfeit 点名形态之一。
  *
- * <p>★ <b>判有效要同时满足两条</b>（ticket §2 第 5 条 / accept 4）：
+ * <p>★ <b>判有效的校验</b>（ticket §2 第 5 条 / accept 4）：
  * <ol>
- *   <li>石蜡块编号<b>非空</b>且<b>全库唯一</b>（撞号 → 拒，accept 4 中间那两段）；</li>
+ *   <li>石蜡块编号选填，填写时最多 64 字且全库唯一；</li>
  *   <li>所挂样本<b>已核验有效</b>（样本还是 pending → 拒：一块石蜡挂在一个还没有内部编号的样本上，
  *       导出的「样本编号」是空的）。</li>
  * </ol>
@@ -134,14 +134,11 @@ public class EmbedVerifyService {
     }
 
     /**
-     * 判有效：石蜡块编号必填 + 全库唯一、所挂样本必须已核验有效；带了补填段就一起校验。
+     * 判有效时所挂样本必须已核验有效；石蜡块编号选填，省略或传空值时写入 null。
      * 全部通过后落编号与核验人、清无效原因，补填段拼进<b>同一条</b> UPDATE，marker 同一事务整组替换。
      */
     private void applyValid(Embed embed, EmbedVerifyBo bo, PatchBody<EmbedFillBo> fill, Long operatorId) {
         String blockNo = EmbedBlockNoGuard.normalized(bo.getParaffinBlockNo());
-        if (blockNo == null) {
-            throw new ServiceException("判有效必须填石蜡块编号");
-        }
         if (embed.getSampleId() != null) {
             Sample sample = sampleMapper.selectById(embed.getSampleId());
             if (sample == null) {

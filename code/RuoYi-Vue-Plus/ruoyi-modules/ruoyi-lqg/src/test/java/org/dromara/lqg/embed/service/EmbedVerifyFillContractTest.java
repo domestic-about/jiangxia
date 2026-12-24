@@ -1,6 +1,7 @@
 package org.dromara.lqg.embed.service;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -41,6 +42,7 @@ import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -94,7 +96,7 @@ class EmbedVerifyFillContractTest {
     @DisplayName("① ★ 判为有效并保存：核验结论 + 补填段在同一条 UPDATE；marker 同一事务整组替换")
     void validWithFillWritesVerdictAndFillInOneUpdate() throws Exception {
         Fake fake = new Fake(SAMPLE_VALID);
-        fake.service().verifyAs(PENDING_EXT, validBo("T-E06-1"), fill(FULL_FILL), true, OPERATOR);
+        fake.service().verifyAs(PENDING_EXT, validBo(" T-E06-1 "), fill(FULL_FILL), true, OPERATOR);
 
         assertEquals(1, fake.updates.size(), "★ 原子：核验结论与补填段必须是同一条 UPDATE");
         Map<String, Object> set = setValues(fake.updates.get(0));
@@ -156,6 +158,30 @@ class EmbedVerifyFillContractTest {
             setValues(inv.updates.get(0)).keySet(), "修复前的判无效就只写这 6 列");
     }
 
+    @Test
+    void validWithOmittedOrEmptyBlockNoClearsStoredValue() throws Exception {
+        for (String json : List.of("""
+            {"action":"valid"}
+            """, """
+            {"action":"valid","paraffinBlockNo":null}
+            """, """
+            {"action":"valid","paraffinBlockNo":""}
+            """, """
+            {"action":"valid","paraffinBlockNo":"  "}
+            """)) {
+            Fake fake = new Fake(SAMPLE_VALID);
+            fake.stored.setParaffinBlockNo("旧编号");
+            var bo = MAPPER.readValue(json, EmbedVerifyBo.class);
+            fake.service().verifyAs(INVALID_EXT, bo, null, true, OPERATOR);
+            assertEquals(1, fake.updates.size());
+            Map<String, Object> set = setValues(fake.updates.get(0));
+            assertEquals("valid", set.get("verify_status"));
+            assertTrue(set.containsKey("paraffin_block_no"));
+            assertNull(set.get("paraffin_block_no"));
+            assertTrue(fake.blockNoQueries.isEmpty());
+        }
+    }
+
     // ── 被拒：库里一个字都不变 ─────────────────────────────────────────────────
 
     @Test
@@ -183,7 +209,7 @@ class EmbedVerifyFillContractTest {
     }
 
     @Test
-    @DisplayName("⑤ 判有效的老规矩照旧先判：所挂样本未核验有效 / 缺编号 / 撞号 → 拒，补填段也不落")
+    @DisplayName("⑤ 判有效时所挂样本未核验有效、编号超长或撞号均拒绝，补填段也不落")
     void verdictRulesStillComeFirst() {
         Fake pending = new Fake(SAMPLE_PENDING);
         ServiceException e1 = assertThrows(ServiceException.class,
@@ -191,16 +217,24 @@ class EmbedVerifyFillContractTest {
         assertTrue(e1.getMessage().contains("所挂样本还未核验有效"), e1.getMessage());
         pending.assertNoWrites();
 
-        Fake noNo = new Fake(SAMPLE_VALID);
-        assertThrows(ServiceException.class,
-            () -> noNo.service().verifyAs(PENDING_EXT, validBo("  "), fill(FULL_FILL), true, OPERATOR));
-        noNo.assertNoWrites();
+        Fake tooLong = new Fake(SAMPLE_VALID);
+        ServiceException lengthError = assertThrows(ServiceException.class,
+            () -> tooLong.service().verifyAs(PENDING_EXT, validBo("🧫".repeat(65)), fill(FULL_FILL), true, OPERATOR));
+        assertEquals(400, lengthError.getCode());
+        assertEquals("石蜡块编号不能超过 64 字", lengthError.getMessage());
+        assertTrue(tooLong.blockNoQueries.isEmpty());
+        tooLong.assertNoWrites();
 
         Fake taken = new Fake(SAMPLE_VALID);
         taken.blockNoTaken = true;
-        ServiceException e3 = assertThrows(ServiceException.class,
-            () -> taken.service().verifyAs(PENDING_EXT, validBo("T-E01-1"), fill(FULL_FILL), true, OPERATOR));
-        assertTrue(e3.getMessage().contains("已存在"), e3.getMessage());
+        ServiceException duplicate = assertThrows(ServiceException.class,
+            () -> taken.service().verifyAs(PENDING_EXT, validBo(" T-E01-1 "), fill(FULL_FILL), true, OPERATOR));
+        assertEquals(400, duplicate.getCode());
+        assertEquals("石蜡块编号「T-E01-1」已存在，请换一个", duplicate.getMessage());
+        var query = taken.blockNoQueries.get(0);
+        assertEquals("(paraffin_block_no = ? AND id <> ?)", query.getTargetSql());
+        assertTrue(query.getParamNameValuePairs().containsValue("T-E01-1"));
+        assertTrue(query.getParamNameValuePairs().containsValue(PENDING_EXT));
         taken.assertNoWrites();
     }
 
@@ -216,7 +250,7 @@ class EmbedVerifyFillContractTest {
 
         Fake b = new Fake(SAMPLE_VALID);
         ServiceException e2 = assertThrows(ServiceException.class, () -> b.service().verifyAs(PENDING_EXT,
-            validBo("T-E06-1"), fill("{\"paraffinBlockNo\":\"T-OTHER\"}"), true, OPERATOR));
+            validBo(null), fill("{\"paraffinBlockNo\":null}"), true, OPERATOR));
         assertEquals(Integer.valueOf(400), e2.getCode());
         b.assertNoWrites();
     }
@@ -370,6 +404,7 @@ class EmbedVerifyFillContractTest {
         final List<LambdaUpdateWrapper<?>> updates = new ArrayList<>();
         final List<String> markerInserts = new ArrayList<>();
         final Embed stored = new Embed();
+        final List<LambdaQueryWrapper<?>> blockNoQueries = new ArrayList<>();
         final long sampleId;
         int markerDeletes;
         boolean blockNoTaken;
@@ -396,7 +431,10 @@ class EmbedVerifyFillContractTest {
                         stored.setVerifyStatus(status != null ? status : id == PENDING_EXT ? "pending" : "invalid");
                         yield stored;
                     }
-                    case "selectCount" -> blockNoTaken ? 1L : 0L;
+                    case "selectCount" -> {
+                        blockNoQueries.add((LambdaQueryWrapper<?>) args[0]);
+                        yield blockNoTaken ? 1L : 0L;
+                    }
                     case "update" -> {
                         updates.add((LambdaUpdateWrapper<?>) args[1]);
                         yield 1;

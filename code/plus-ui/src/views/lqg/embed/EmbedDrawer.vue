@@ -77,7 +77,6 @@
                 <el-input
                   v-model="form.paraffinBlockNo"
                   :placeholder="t('lqg.embed.drawer.paraffinBlockNoPlaceholder')"
-                  maxlength="64"
                   clearable
                   class="lqg-embed-drawer__mono-input"
                 />
@@ -411,9 +410,15 @@ const rules = computed<ElFormRules>(() => ({
       trigger: 'blur'
     }
   ],
-  // 石蜡块编号：内部新增必填；核验判有效必填（提交前再断一次）
-  paraffinBlockNo:
-    mode.value === 'create' ? [{ required: true, message: t('lqg.embed.drawer.paraffinBlockNoRequired'), trigger: 'blur' }] : []
+  paraffinBlockNo: [
+    {
+      validator: (_rule: unknown, value: string | null, callback: (error?: Error) => void) => {
+        const blockNo = (value ?? '').trim();
+        callback(Array.from(blockNo).length > 64 ? new Error(t('lqg.embed.drawer.paraffinBlockNoTooLong')) : undefined);
+      },
+      trigger: 'blur'
+    }
+  ]
 }));
 
 const invalidRules: ElFormRules = {
@@ -584,7 +589,7 @@ const fillPayload = (): EmbedFillForm => {
 const payload = (): EmbedForm => ({
   sampleId: manualEntry.value ? null : (form.value.sampleId ?? null),
   manualSampleNo: manualEntry.value ? (form.value.manualSampleNo?.trim() || null) : null,
-  paraffinBlockNo: form.value.paraffinBlockNo ?? null,
+  paraffinBlockNo: (form.value.paraffinBlockNo ?? '').trim() || null,
   ...fillPayload()
 });
 
@@ -645,7 +650,7 @@ const submitSave = async () => {
  * 1. 待核验 / 无效的记录**不能**先走普通保存：后端 `EmbedService.update` 对这两个状态一律 400
  *    「核验与改判只走 PUT /lqg/embed/{id}/verify」，预保存必被拒、异常会在 `verifyEmbed()`
  *    之前抛出，核验请求永远发不出去（旧代码的 `saveBeforeVerify()` 就是这样，判有效 / 判无效
- *    两条路都走不通）。所以核验动作的必填项**随 verify 请求一起送**。
+ *    两条路都走不通）。所以核验字段**随 verify 请求一起送**。
  * 2. 只有记录本身允许普通保存时（`shouldSaveBeforeVerify`，判据 = 后端 `editable`
  *    = `verifyStatus === 'valid'`）才保留「先保存再核验」的顺序。核验抽屉打开的都是
  *    `isExternalPending` 的行（pending / invalid）→ 这里恒为 false；留这条分支是给
@@ -664,21 +669,17 @@ const preSaveIfEditable = async () => {
 };
 
 const submitValid = async () => {
-  if (!(form.value.paraffinBlockNo ?? '').trim()) {
-    proxy?.$modal.msgWarning(t('lqg.embed.drawer.paraffinBlockNoRequired'));
-    return;
-  }
-  if (!(await formRef.value?.validateField('species').catch(() => false)) || !validateStain()) {
+  if (!(await formRef.value?.validateField(['paraffinBlockNo', 'species']).catch(() => false)) || !validateStain()) {
     return;
   }
   submitting.value = true;
   try {
     await preSaveIfEditable();
-    // ★ 待核验的外部送样直接走 /verify，判有效的必填项（石蜡块编号）随这一次请求一起送；
+    // ★ 待核验的外部送样直接走 /verify，石蜡块编号随这一次请求一起送；
     //   抽屉里补填的内容作为 fill 一并送（FIX V02b：以前被静默丢弃），后端同一事务保存
     await verifyEmbed(form.value.id as string | number, {
       action: 'valid',
-      paraffinBlockNo: (form.value.paraffinBlockNo ?? '').trim(),
+      paraffinBlockNo: (form.value.paraffinBlockNo ?? '').trim() || null,
       fill: fillPayload()
     });
     proxy?.$modal.msgSuccess(t('lqg.embed.drawer.verifiedValid'));

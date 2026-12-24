@@ -172,13 +172,14 @@ class EmbedQueryContractTest {
     @DisplayName("③ 排序两档：默认待核验置顶；sort=recent 按 COALESCE 倒序")
     void orderByTwoModes() {
         LambdaQueryWrapper<Embed> plain = EmbedQueryService.buildWrapper(query(), null, null);
-        assertTrue(plain.getSqlSegment().contains("ORDER BY (verify_status = 'pending') DESC"),
+        assertTrue(plain.getSqlSegment().contains(
+            "ORDER BY (verify_status = 'pending') DESC, create_time DESC, id DESC"),
             "默认必须待核验置顶：" + plain.getSqlSegment());
 
         EmbedQueryBo recent = query();
         recent.setSort("recent");
         LambdaQueryWrapper<Embed> recentWrapper = EmbedQueryService.buildWrapper(recent, null, null);
-        assertTrue(recentWrapper.getSqlSegment().contains("ORDER BY COALESCE(update_time, create_time) DESC"),
+        assertTrue(recentWrapper.getSqlSegment().contains("ORDER BY COALESCE(update_time, create_time) DESC, id DESC"),
             "sort=recent 必须按最后修改（没有则创建）倒序：" + recentWrapper.getSqlSegment());
         assertFalse(recentWrapper.getSqlSegment().contains("verify_status = 'pending'"),
             "sort=recent 只管排序，不再叠待核验置顶");
@@ -234,7 +235,7 @@ class EmbedQueryContractTest {
     }
 
     @Test
-    @DisplayName("没有主档时按手填编号筛选，详情及导出装配仍返回样本编号")
+    @DisplayName("手填样本编号可筛选，回读有效记录时石蜡块编号可为空")
     void manualSampleNumberWithoutLinkedSample() {
         EmbedQueryBo q = query();
         q.setInternalNo("hli37");
@@ -246,10 +247,13 @@ class EmbedQueryContractTest {
             new org.dromara.lqg.sample.service.SampleNameResolver(null));
         var row = new Embed();
         row.setManualSampleNo("hli37");
+        row.setVerifyStatus("valid");
         var vo = service.assemble(java.util.List.of(row)).get(0);
         assertEquals("hli37", vo.getInternalNo());
         assertEquals("hli37", vo.getManualSampleNo());
         assertNull(vo.getSampleId());
+        assertEquals("valid", vo.getVerifyStatus());
+        assertNull(vo.getParaffinBlockNo());
     }
 
 }

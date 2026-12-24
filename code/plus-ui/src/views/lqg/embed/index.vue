@@ -148,6 +148,7 @@
         <el-table-column align="center" :label="t('lqg.embed.col.paraffinBlockNo')" prop="paraffinBlockNo" width="130" :show-overflow-tooltip="true" fixed="left">
           <template #default="scope">
             <span v-if="scope.row.paraffinBlockNo" class="lqg-embed__mono">{{ scope.row.paraffinBlockNo }}</span>
+            <span v-else-if="scope.row.verifyStatus === 'valid'" class="lqg-embed__muted">—</span>
             <span v-else class="lqg-embed__pending">{{ t('lqg.embed.badge.pendingBlockNo') }}</span>
           </template>
         </el-table-column>

@@ -121,7 +121,7 @@ public class EmbedQueryService {
     /**
      * 一个样本名下的全部未删记录（AUTH-EXT-002 的样本详情 {@code embeds} 用）。
      *
-     * <p>排序：<b>有编号的按创建时间在前、没编号的（待核验 / 无效送样）在后</b> ——
+     * <p>排序：<b>先按编号是否为空分组（空值在后），组内按创建时间、id 升序</b> ——
      * 契约要的「外部看得到自己送的样走到哪一步」。
      */
     public List<EmbedVo> listBySampleId(Long sampleId) {

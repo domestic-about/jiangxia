@@ -4,6 +4,7 @@ import cn.dev33.satoken.session.SaSession;
 import cn.dev33.satoken.stp.StpLogic;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -78,13 +79,9 @@ class EmbedPatchSemanticsTest {
     }
 
     @Test
-    @DisplayName("③ 清必填项（石蜡块编号 / 所挂样本）→ 400，不写库")
+    @DisplayName("③ 清空唯一的样本引用 → 400，不写库")
     void clearingRequiredIs400() {
         Fake fake = new Fake();
-        ServiceException block = assertThrows(ServiceException.class,
-            () -> fake.service().update(parse("{\"id\":9000002001,\"paraffinBlockNo\":null}")));
-        assertEquals(Integer.valueOf(400), block.getCode());
-        assertTrue(block.getMessage().contains("石蜡块编号不能为空"), block.getMessage());
         ServiceException sample = assertThrows(ServiceException.class,
             () -> fake.service().update(parse("{\"id\":9000002001,\"sampleId\":null}")));
         assertEquals(Integer.valueOf(400), sample.getCode());
@@ -117,7 +114,97 @@ class EmbedPatchSemanticsTest {
         assertTrue(fake.updates.isEmpty());
     }
 
-    // ── 夹具 ─────────────────────────────────────────────────────────────────
+    @Test
+    void createStoresNullForOmittedOrEmptyBlockNo() throws Exception {
+        Fake fake = new Fake();
+        List<EmbedSubmitBo> bodies = new ArrayList<>();
+        for (String json : List.of("""
+            {"manualSampleNo":"QA-1"}
+            """, """
+            {"manualSampleNo":"QA-2","paraffinBlockNo":null}
+            """, """
+            {"manualSampleNo":"QA-3","paraffinBlockNo":""}
+            """, """
+            {"manualSampleNo":"QA-4","paraffinBlockNo":"  "}
+            """)) {
+            bodies.add(parse(json).value());
+        }
+        EmbedService service = fake.service();
+        withLoggedInActor(() -> bodies.forEach(service::create));
+
+        assertEquals(4, fake.inserts.size());
+        for (Embed row : fake.inserts) {
+            assertEquals("valid", row.getVerifyStatus());
+            assertNull(row.getParaffinBlockNo());
+        }
+        assertTrue(fake.blockNoQueries.isEmpty());
+    }
+
+    @Test
+    void patchClearsBlockNoOnlyWhenPresent() throws Exception {
+        Fake fake = new Fake();
+        EmbedService service = fake.service();
+        service.update(parse("""
+            {"id":9000002001,"remark":"只改备注"}
+            """));
+        assertFalse(setValues(fake.updates.get(0)).containsKey("paraffin_block_no"));
+
+        for (String empty : List.of("null", "\"\"", "\"  \"")) {
+            service.update(parse("{\"id\":9000002001,\"paraffinBlockNo\":" + empty + "}"));
+            Map<String, Object> set = setValues(fake.updates.get(fake.updates.size() - 1));
+            assertTrue(set.containsKey("paraffin_block_no"));
+            assertNull(set.get("paraffin_block_no"));
+        }
+        assertTrue(fake.blockNoQueries.isEmpty());
+    }
+
+    @Test
+    void createAndPatchTrimBlockNoAndAcceptSixtyFourCodePoints() throws Exception {
+        Fake fake = new Fake();
+        EmbedService service = fake.service();
+        String max = "🧫".repeat(64);
+        EmbedSubmitBo bo = parse("""
+            {"manualSampleNo":"QA-1"}
+            """).value();
+        bo.setParaffinBlockNo(" " + max + " ");
+        withLoggedInActor(() -> service.create(bo));
+        service.update(parse("{\"id\":9000002001,\"paraffinBlockNo\":\" " + max + " \"}"));
+
+        assertEquals(max, fake.inserts.get(0).getParaffinBlockNo());
+        assertEquals(max, setValues(fake.updates.get(0)).get("paraffin_block_no"));
+        assertEquals(2, fake.blockNoQueries.size());
+        var createQuery = fake.blockNoQueries.get(0);
+        assertEquals("(paraffin_block_no = ?)", createQuery.getTargetSql());
+        assertTrue(createQuery.getParamNameValuePairs().containsValue(max));
+        var patchQuery = fake.blockNoQueries.get(1);
+        assertEquals("(paraffin_block_no = ? AND id <> ?)", patchQuery.getTargetSql());
+        assertTrue(patchQuery.getParamNameValuePairs().containsValue(max));
+        assertTrue(patchQuery.getParamNameValuePairs().containsValue(ID));
+    }
+
+    @Test
+    void createAndPatchRejectDuplicateOrOversizeBlockNoWithoutWriting() throws Exception {
+        Fake fake = new Fake();
+        fake.blockNoTaken = true;
+        EmbedService service = fake.service();
+        for (String blockNo : List.of(" TAKEN ", "🧫".repeat(65))) {
+            String message = blockNo.contains("TAKEN") ? "石蜡块编号「TAKEN」已存在，请换一个" : "石蜡块编号不能超过 64 字";
+            EmbedSubmitBo bo = parse("""
+                {"manualSampleNo":"QA-1"}
+                """).value();
+            bo.setParaffinBlockNo(blockNo);
+            ServiceException create = assertThrows(ServiceException.class, () -> service.create(bo));
+            ServiceException update = assertThrows(ServiceException.class, () -> service.update(
+                parse("{\"id\":9000002001,\"paraffinBlockNo\":\"" + blockNo + "\"}")));
+            assertEquals(400, create.getCode());
+            assertEquals(400, update.getCode());
+            assertEquals(message, create.getMessage());
+            assertEquals(message, update.getMessage());
+        }
+        assertEquals(2, fake.blockNoQueries.size(), "超长编号应在查重前拒绝");
+        assertTrue(fake.inserts.isEmpty());
+        assertTrue(fake.updates.isEmpty());
+    }
 
     @Test
     void speciesPatchTrimsCountsCodePointsAndClearsOnlyWhenPresent() throws Exception {
@@ -159,6 +246,16 @@ class EmbedPatchSemanticsTest {
         EmbedSubmitBo bo = parse("""
             {"manualSampleNo":"QA-1","paraffinBlockNo":"BLOCK-1","species":" 鸡 "}
             """).value();
+        withLoggedInActor(() -> {
+            fake.service().create(bo);
+            bo.setSpecies("  ");
+            fake.service().create(bo);
+        });
+        assertEquals("鸡", fake.inserts.get(0).getSpecies());
+        assertNull(fake.inserts.get(1).getSpecies());
+    }
+
+    private static void withLoggedInActor(Runnable action) {
         LoginUser actor = new LoginUser();
         actor.setUserId(1L);
         SaSession session = new SaSession("embed-test").set(LoginHelper.LOGIN_USER_KEY, actor);
@@ -170,14 +267,10 @@ class EmbedPatchSemanticsTest {
                     return session;
                 }
             });
-            fake.service().create(bo);
-            bo.setSpecies("  ");
-            fake.service().create(bo);
+            action.run();
         } finally {
             StpUtil.setStpLogic(previous);
         }
-        assertEquals("鸡", fake.inserts.get(0).getSpecies());
-        assertNull(fake.inserts.get(1).getSpecies());
     }
 
     private static PatchBody<EmbedSubmitBo> parse(String json) throws Exception {
@@ -199,6 +292,8 @@ class EmbedPatchSemanticsTest {
 
         final List<LambdaUpdateWrapper<?>> updates = new ArrayList<>();
         final List<Embed> inserts = new ArrayList<>();
+        final List<LambdaQueryWrapper<?>> blockNoQueries = new ArrayList<>();
+        boolean blockNoTaken;
         String source = "internal";
 
         EmbedService service() {
@@ -214,7 +309,10 @@ class EmbedPatchSemanticsTest {
                         e.setSectionTime(LocalDate.of(2026, 9, 1));
                         yield e;
                     }
-                    case "selectCount" -> 0L;
+                    case "selectCount" -> {
+                        blockNoQueries.add((LambdaQueryWrapper<?>) args[0]);
+                        yield blockNoTaken ? 1L : 0L;
+                    }
                     case "insert" -> {
                         Embed inserted = (Embed) args[0];
                         inserted.setId(ID + inserts.size());

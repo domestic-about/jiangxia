@@ -47,7 +47,7 @@ public class EmbedExportVo implements Serializable {
     private static final long serialVersionUID = 1L;
 
     @ExcelProperty(value = "石蜡块编号", index = 0)
-    @Schema(description = "石蜡块编号；待核验 / 无效的外部送样为空")
+    @Schema(description = "石蜡块编号（未填时导出为空单元格）")
     private String paraffinBlockNo;
 
     @ExcelProperty(value = "样本编号", index = 1)

@@ -108,7 +108,7 @@ class MpEmbedContractTest {
      * （accept 2 的三段「被拒之后库里不变」正是靠这三处）。
      */
     @Test
-    void speciesPostAndPatchReachTheSharedWriterWithKeyPresence() throws Exception {
+    void postAndPatchReachTheSharedWriterWithOptionalFieldPresence() throws Exception {
         ObjectMapper mapper = new ObjectMapper();
         var creates = new java.util.ArrayList<EmbedSubmitBo>();
         var patches = new java.util.ArrayList<PatchBody<EmbedSubmitBo>>();
@@ -126,13 +126,17 @@ class MpEmbedContractTest {
         };
         var controller = new MpEmbedController(new MpEmbedService(null, writer), new PatchBodyReader(mapper));
         controller.create(mapper.readValue("{\"species\":\" 鸡 \"}", EmbedSubmitBo.class));
-        controller.update(mapper.readTree("{\"id\":1,\"species\":null}"));
+        controller.update(mapper.readTree("{\"id\":1,\"species\":null,\"paraffinBlockNo\":null}"));
         controller.update(mapper.readTree("{\"id\":1,\"remark\":\"备注\"}"));
 
         assertEquals(" 鸡 ", creates.get(0).getSpecies());
+        assertNull(creates.get(0).getParaffinBlockNo());
         assertTrue(patches.get(0).has("species"));
         assertNull(patches.get(0).value().getSpecies());
         assertFalse(patches.get(1).has("species"));
+        assertTrue(patches.get(0).has("paraffinBlockNo"));
+        assertNull(patches.get(0).value().getParaffinBlockNo());
+        assertFalse(patches.get(1).has("paraffinBlockNo"));
     }
 
     @Test

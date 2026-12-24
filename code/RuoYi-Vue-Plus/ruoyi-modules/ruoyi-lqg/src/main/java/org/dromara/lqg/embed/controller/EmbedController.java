@@ -36,7 +36,7 @@ import org.springframework.web.bind.annotation.RestController;
  * <pre>
  * GET    /lqg/embed/list        列表（筛选见 {@link EmbedQueryBo}；待核验置顶，其余按创建时间倒序）
  * GET    /lqg/embed/{id}        详情（行内带 internalNo / submitNo / sampleVerifyStatus / markers / stainTypes 数组）
- * POST   /lqg/embed             内部录入（石蜡块编号必填、直接 valid）
+ * POST   /lqg/embed             内部录入（石蜡块编号选填、直接 valid）
  * PUT    /lqg/embed             修改 / 补填（patch 语义；待核验 / 无效的记录 400）
  * DELETE /lqg/embed/{ids}       软删
  * PUT    /lqg/embed/{id}/verify 核验 / 改判（action=valid|invalid；可带 fill 与核验结论同一事务补填，FIX V02b）
@@ -101,7 +101,7 @@ public class EmbedController {
 
     /**
      * 修改 / 补填 —— 补丁语义（FIX V33）：没带的键不动，带了空值 = 清空（工序时间填错了能清掉），
-     * 清必填项（所挂样本、石蜡块编号）→ 400。收原始 JSON 是为了分清「没带」与「带了 null」，
+     * 石蜡块编号可清空。收原始 JSON 是为了分清「没带」与「带了 null」，
      * 形状仍是 {@link EmbedSubmitBo}。
      */
     @SaCheckPermission("lqg:embed:edit")

@@ -52,7 +52,7 @@ export interface EmbedVO {
   sampleSpecies?: string | null;
   /** 所挂样本的类别 tissue / organoid（读时带出）——「样本编号」点回样本时决定回哪一页 */
   sampleKind?: string | null;
-  /** 外部送样在核验前为空 */
+  /** 石蜡块编号，未填时为空 */
   paraffinBlockNo?: string | null;
   receiptKind?: string | null;
   sampleType?: string | null;
@@ -159,13 +159,14 @@ export interface EmbedForm extends EmbedFillForm {
   id?: string | number | null;
   sampleId?: string | number | null;
   manualSampleNo?: string | null;
+  /** 选填，传 null 清空；非空时最多 64 字且全库唯一 */
   paraffinBlockNo?: string | null;
 }
 
 /** 核验入参（PUT /lqg/embed/{id}/verify） */
 export interface EmbedVerifyForm {
   action: 'valid' | 'invalid';
-  /** action=valid 必填且全库唯一 */
+  /** action=valid 时选填，传 null 清空；非空时最多 64 字且全库唯一 */
   paraffinBlockNo?: string | null;
   /** action=invalid 必填 */
   reason?: string | null;
@@ -193,7 +194,7 @@ export function getEmbed(id: string | number): AxiosPromise<EmbedVO> {
   });
 }
 
-/** 内部新增（石蜡块编号必填、直接 valid） */
+/** 内部新增（直接 valid） */
 export function addEmbed(data: EmbedForm) {
   return request({
     url: '/lqg/embed',
@@ -219,7 +220,7 @@ export function delEmbed(ids: string | number | Array<string | number>) {
   });
 }
 
-/** 核验 / 改判：判有效要石蜡块编号（且所挂样本已核验有效）；判无效要原因；带 fill 时补填段与核验结论一起保存 */
+/** 核验 / 改判：判有效要求所挂样本已核验有效；判无效要原因；带 fill 时补填段与核验结论一起保存 */
 export function verifyEmbed(id: string | number, data: EmbedVerifyForm) {
   return request({
     url: '/lqg/embed/' + id + '/verify',
@@ -281,8 +282,8 @@ export function isEditable(row: Pick<EmbedVO, 'editable' | 'verifyStatus'>): boo
  * 后端 `EmbedService.update` 只放行 `verifyStatus === 'valid'` 的记录，对 `pending` / `invalid`
  * 一律 400「核验与改判只走 PUT /lqg/embed/{id}/verify」。所以**待核验 / 无效的记录不许预保存**——
  * 那一次请求必然被拒，异常会在 `verifyEmbed()` 之前抛出，核验请求永远发不出去
- * （旧代码 `saveBeforeVerify()` 正是如此）。核验动作的必填项（判有效 = 石蜡块编号，
- * 判无效 = 原因）应当**随 verify 请求一起送**，而不是先打一个注定被拒的 PUT。
+ * （旧代码 `saveBeforeVerify()` 正是如此）。核验字段（判有效时可选的石蜡块编号，
+ * 判无效时必填的原因）应当**随 verify 请求一起送**。
  *
  * 只有记录本身允许普通保存时（内部录入的、或已生效且内部在改的 `valid` 行）才保留
  * 「先保存再核验」的顺序 —— 好让抽屉里补填的工序 / 染色跟着一起落库。

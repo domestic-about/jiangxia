@@ -253,13 +253,14 @@
       "expectProblem": "所挂样本还没核验有效，先核验样本"
     },
     {
-      "name": "判有效没填石蜡块编号：拦下",
+      "name": "判有效没填石蜡块编号：允许，编号传 null",
       "detail": { "id": 9000002006, "sampleId": 9000001002, "sampleVerifyStatus": "valid", "verifyStatus": "pending", "sampleType": "组织" },
       "sampleValid": true,
       "edits": { "paraffinBlockNo": "  " },
       "action": "valid",
       "reason": "",
-      "expectProblem": "请填石蜡块编号"
+      "expectProblem": "",
+      "expectBody": { "action": "valid", "paraffinBlockNo": null }
     },
     {
       "name": "选了「其他」没写名称：拦下（与填写页同一句）",

@@ -172,7 +172,7 @@ tables:
   # ═══════════ EMBED 石蜡包埋送样记录 ═══════════
 
   - table: t_lqg_embed
-    comment: "石蜡包埋送样记录（一个样本可有多个石蜡块；工序时间陆续补填，全部可空；外部也可提交送样，实验室核验有效后给石蜡块编号——CR-20260917-05）"
+    comment: "石蜡包埋送样记录（一个样本可有多个石蜡块；工序时间陆续补填，全部可空；外部也可提交送样，实验室判有效时可补石蜡块编号——CR-20260917-05、CR-20261224-44）"
     module: ruoyi-lqg/embed
     migration: V202609231100__EMBED-MODEL-001-embed.sql
     common_fields: [audit]
@@ -182,11 +182,11 @@ tables:
       - { name: manual_sample_no, type: str, length: 64, nullable: true, comment: "内部人员手填的样本编号，与 sample_id 二选一；仅用于本条石蜡包埋记录（CR-20261209-37）" }
       - { name: submit_source, type: dict, length: 16, dict: lqg_submit_source, nullable: false, comment: "★ internal / external：提交当时按提交人身份落库（同样本主档）" }
       - { name: submitter_id, type: id, nullable: false, comment: "提交人 user_id（外部只能挂自己送检过的样本、只能改自己提交的）" }
-      - { name: verify_status, type: dict, length: 16, dict: lqg_verify_status, nullable: false, default: "pending", comment: "★ pending / valid / invalid；内部录入直接 valid；外部提交先 pending，判有效时必须给石蜡块编号且所挂样本已有效" }
+      - { name: verify_status, type: dict, length: 16, dict: lqg_verify_status, nullable: false, default: "pending", comment: "★ pending / valid / invalid；内部录入直接 valid；外部提交先 pending，判有效时所挂样本须已有效，石蜡块编号选填" }
       - { name: verify_by, type: id, nullable: true, comment: "核验人 user_id（不对外）" }
       - { name: verify_time, type: datetime, nullable: true, comment: "核验时间" }
       - { name: invalid_reason, type: str, length: 200, nullable: true, comment: "判无效的原因（外部可见）" }
-      - { name: paraffin_block_no, type: str, length: 64, nullable: true, unique: uk_embed_block_no, comment: "★ 石蜡块编号（如 E15-1-2026.07.29）：实验室手填、全库唯一（部分唯一索引不约束空值）；外部提交的送样在判有效前为空；对外展示包埋情况时用它，不用内部编号" }
+      - { name: paraffin_block_no, type: str, length: 64, nullable: true, unique: uk_embed_block_no, comment: "★ 石蜡块编号（如 E15-1-2026.07.29）：实验室选填，可清空；去首尾空白后非空值最多 64 字且全库唯一（部分唯一索引只约束未删除记录的非空编号）；外部送样核验前为空；对外展示包埋情况时用它，不用内部编号（CR-20261224-44）" }
       - { name: sample_type, type: str, length: 50, nullable: true, comment: "样本类型（自由文本，联想词来自字典 lqg_hint_sample_type）" }
       - { name: receipt_kind, type: str, length: 16, nullable: true, comment: "手动收样类别：tissue组织/organoid类器官；历史未选为空，不推断" }
       - { name: organoid_source_type, type: str, length: 100, nullable: true, comment: "类器官来源类型" }

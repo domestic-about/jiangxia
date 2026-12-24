@@ -11,10 +11,8 @@ import java.io.Serializable;
  * 石蜡包埋核验入参（doc/api-contract.md 的 {@code PUT /lqg/embed/{id}/verify}）：
  * {@code {action:"valid"|"invalid", paraffinBlockNo, reason, fill?}}。
  *
- * <p>★ 必填按 action 分化（{@code valid} → {@code paraffinBlockNo} 必填且全库唯一；
- * {@code invalid} → {@code reason} 必填），所以不在这里用 Bean Validation 表达 ——
- * 三条都在 {@code EmbedVerifyService} 里判，且<b>判完才写库</b>（ticket §2 第 5 条：
- * 缺了就拒绝、库里什么都不变）。
+ * <p>判有效时 {@code paraffinBlockNo} 选填，省略或传空值时写入 {@code null}，填写时最多 64 字且全库唯一。
+ * 判无效时 {@code reason} 必填。这些规则由 {@code EmbedVerifyService} 在写库前校验。
  *
  * <p>★ 这个 BO 里<b>没有</b> {@code verifyStatus}：目标状态只能由 {@code action} 经
  * {@code VerifyTransitions} 推出来，请求体里夹带 {@code verifyStatus} 不生效。
@@ -44,7 +42,7 @@ public class EmbedVerifyBo implements Serializable {
     @Schema(description = "valid / invalid")
     private String action;
 
-    @Schema(description = "石蜡块编号（判有效必填；全库唯一）")
+    @Schema(description = "石蜡块编号（判有效选填，可清空；非空时最多 64 字且全库唯一）")
     private String paraffinBlockNo;
 
     @Schema(description = "判无效的原因（判无效必填；外部可见）")

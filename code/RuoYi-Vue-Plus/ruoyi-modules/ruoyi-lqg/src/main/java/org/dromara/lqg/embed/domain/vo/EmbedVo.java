@@ -77,7 +77,7 @@ public class EmbedVo implements Serializable {
     @Schema(description = "所挂样本的类别 tissue / organoid（读时带出）")
     private String sampleKind;
 
-    @Schema(description = "石蜡块编号；外部送样在核验前为空")
+    @Schema(description = "石蜡块编号（可空，含有效记录）")
     private String paraffinBlockNo;
 
     @Schema(description = "样本类型")

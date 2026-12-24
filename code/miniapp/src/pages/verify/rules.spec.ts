@@ -28,3 +28,21 @@ describe.each(['valid', 'invalid'] as const)('石蜡种属核验（%s）', (acti
     expect(embedProblem(action, { ...before, species: `${species}猪` }, true, reason)).toBe('种属不能超过 50 字')
   })
 })
+
+describe('判石蜡包埋记录有效时的石蜡块编号', () => {
+  it.each([null, 'E01'])('原编号为 %j 时，留空或清空后提交 null', (originalBlockNo) => {
+    const before = toEmbedFormValue({ paraffinBlockNo: originalBlockNo })
+    const now = { ...before, paraffinBlockNo: originalBlockNo === null ? '' : '  ' }
+    expect(embedProblem('valid', now, true)).toBe('')
+    expect(embedVerifyBody('valid', before, now)).toEqual({ action: 'valid', paraffinBlockNo: null })
+  })
+
+  it('去空白后允许 64 个 Unicode 字符，第 65 个字会被拦截', () => {
+    const before = toEmbedFormValue({ paraffinBlockNo: null })
+    const blockNo = '𠮷'.repeat(64)
+    const now = { ...before, paraffinBlockNo: ` ${blockNo} ` }
+    expect(embedProblem('valid', now, true)).toBe('')
+    expect(embedVerifyBody('valid', before, now)).toEqual({ action: 'valid', paraffinBlockNo: blockNo })
+    expect(embedProblem('valid', { ...now, paraffinBlockNo: ` ${blockNo}甲 ` }, true)).toBe('石蜡块编号不能超过 64 字')
+  })
+})

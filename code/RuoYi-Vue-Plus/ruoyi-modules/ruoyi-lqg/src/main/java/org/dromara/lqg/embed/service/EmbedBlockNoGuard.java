@@ -10,11 +10,9 @@ import org.dromara.lqg.embed.mapper.EmbedMapper;
 import org.springframework.stereotype.Service;
 
 /**
- * 石蜡块编号的唯一性（FIELD:t_lqg_embed.paraffin_block_no 的 {@code uk_embed_block_no}）。
+ * 石蜡块编号的规范化、长度与唯一性（FIELD:t_lqg_embed.paraffin_block_no 的 {@code uk_embed_block_no}）。
  *
- * <p>★ <b>三处调用、一份判据</b>：内部新增（必填 + 唯一）、内部修改（给了就唯一）、
- * 判有效（必填 + 唯一）。三处都走本类，免得「哪一条路忘了查重」——accept 2 第 5 段与
- * accept 4 中间两段分别打的就是「内部新增撞号」与「核验判有效撞号」。
+ * <p>内部新增、内部修改和核验判有效共用本类：编号选填，非空时最多 64 字且全库唯一。
  *
  * <p>★ 查重走 mapper（{@code @TableLogic} 只查 {@code del_flag='0'}）：<b>软删后可重用</b>同一个编号，
  * 部分唯一索引 {@code uk_embed_block_no WHERE del_flag='0'} 兜底。给用户的错误必须是人话
@@ -29,19 +27,28 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class EmbedBlockNoGuard {
 
+    private static final int MAX_LENGTH = 64;
+
     private final EmbedMapper embedMapper;
 
     /**
-     * 修剪；空白 → {@code null}（「没填」）。
+     * 去首尾空白；空白转为 {@code null}，非空值按 Unicode 码点计数。
      */
     public static String normalized(String raw) {
-        return StringUtils.isBlank(raw) ? null : raw.trim();
+        if (StringUtils.isBlank(raw)) {
+            return null;
+        }
+        String value = raw.trim();
+        if (value.codePointCount(0, value.length()) > MAX_LENGTH) {
+            throw new ServiceException("石蜡块编号不能超过 64 字", 400);
+        }
+        return value;
     }
 
     /**
      * 这个编号能不能用（全库唯一，排除自己那条）。
      *
-     * @param blockNo   已修剪的编号（调用方保证非空；空白时本方法直接返回，不查）
+     * @param blockNo   已规范化的编号（空白或 {@code null} 时直接返回）
      * @param excludeId 修改 / 核验时排除自己的 id（新增传 {@code null}）
      * @throws ServiceException 已被别的记录占用
      */
@@ -54,7 +61,7 @@ public class EmbedBlockNoGuard {
             .ne(excludeId != null, Embed::getId, excludeId);
         boolean taken = DataPermissionHelper.ignore(() -> embedMapper.selectCount(wrapper) > 0);
         if (taken) {
-            throw new ServiceException("石蜡块编号「" + blockNo + "」已存在，请换一个");
+            throw new ServiceException("石蜡块编号「" + blockNo + "」已存在，请换一个", 400);
         }
     }
 

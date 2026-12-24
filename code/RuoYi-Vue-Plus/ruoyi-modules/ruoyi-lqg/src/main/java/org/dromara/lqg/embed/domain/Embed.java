@@ -18,8 +18,8 @@ import java.util.Date;
  * <ol>
  *   <li><b>七个工序时间全部可空</b>：{@code tissueReceiveTime / tissueProcessTime / agaroseEmbedTime /
  *       dehydrateTime / agaroseSendTime / paraffinEmbedTime / sectionTime} —— 这张表会被反复打开补填，
- *       建块当天只有石蜡块编号（FLOW:F-EMBED-01.step2）。少一个或建成非空 → accept 1 红；</li>
- *   <li><b>{@code paraffinBlockNo} 可空</b>：外部提交的送样在核验前没有编号（FIELD:t_lqg_embed.paraffin_block_no），
+ *       可在建块后陆续填写（FLOW:F-EMBED-01.step2）；</li>
+ *   <li><b>{@code paraffinBlockNo} 可空</b>：内部录入与核验判有效均可留空（FIELD:t_lqg_embed.paraffin_block_no），
  *       唯一性由部分唯一索引 {@code uk_embed_block_no WHERE del_flag='0'} 兜底；</li>
  *   <li>模板的「样本编号」来自主档内部编号或本记录的手填编号
  *       （建成一列 {@code sample_no} 存字符串 → accept 1 的 counterfeit 点名它红）；</li>
@@ -79,7 +79,7 @@ public class Embed extends BaseEntity {
     private String invalidReason;
 
     /**
-     * 石蜡块编号（如 E15-1-2026.07.29）：实验室手填、全库唯一、**可空**（外部送样核验前为空）
+     * 石蜡块编号（如 E15-1-2026.07.29）：实验室选填，非空时最多 64 字且全库唯一
      */
     private String paraffinBlockNo;
 

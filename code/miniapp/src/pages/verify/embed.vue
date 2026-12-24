@@ -32,7 +32,7 @@ import { minuteOf, verifyTarget } from './tabs'
 // 入口：「待核验」列表的石蜡包埋页签点一行；「我的 → 内部管理」石蜡包埋表里点一条待核验送样。
 // 与工作台 `EmbedDrawer.vue`（mode=verify）+ `verifyFill.ts` 逐项对齐，后端 `PUT /lqg/embed/{id}/verify` 是权威：
 //   ① 合作单位选的样本（只看）与填写的种属、样本类型、类器官来源类型（可以直接改）；
-//   ② 石蜡块编号：判有效必填（全库唯一，后端判）；
+//   ② 石蜡块编号：选填，填写时由后端校验全库唯一；
 //   ③ 包埋、切片、染色等工序可以顺手补填，随「判为有效并保存」一起保存（`fill`，只带改过的）；
 //   ④ 判无效要写原因；改过的工序补填项判无效不保存 —— 原因面板里明说（不静默丢）。
 // ★ 所挂样本自己还没核验有效 → 「判为有效并保存」置灰并写明原因，给一个「先去核验样本」的入口
@@ -322,18 +322,17 @@ onUnload(() => uni.$off(VERIFIED_EVENT, refreshSample))
           />
         </view>
 
-        <!-- ② 判为有效要给石蜡块编号 -->
+        <!-- ② 判为有效时可填写石蜡块编号 -->
         <view class="lqg-gl">
           <text>核验</text>
-          <text class="lqg-gl__x">判为有效时必填，全库不能重复</text>
+          <text class="lqg-gl__x">选填，填写时全库不能重复</text>
         </view>
         <view class="ve__group">
           <FieldRow
             label="石蜡块编号"
-            required
             mono
             :maxlength="64"
-            placeholder="例如 T-E01-3"
+            placeholder="选填，例如 T-E01-3"
             :model-value="form.paraffinBlockNo"
             @update:model-value="(v: string) => setField('paraffinBlockNo', v)"
           />

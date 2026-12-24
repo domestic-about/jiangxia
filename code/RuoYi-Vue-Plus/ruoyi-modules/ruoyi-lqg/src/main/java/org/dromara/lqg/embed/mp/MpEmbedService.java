@@ -70,7 +70,7 @@ public class MpEmbedService {
     }
 
     /**
-     * 新增（首页点「石蜡包埋送样记录」进来）：内部录入直接 {@code valid}、石蜡块编号必填，
+     * 新增（首页点「石蜡包埋送样记录」进来）：内部录入直接 {@code valid}、石蜡块编号选填，
      * 校验全在 {@link EmbedService#create}。
      */
     public Long create(EmbedSubmitBo bo) {

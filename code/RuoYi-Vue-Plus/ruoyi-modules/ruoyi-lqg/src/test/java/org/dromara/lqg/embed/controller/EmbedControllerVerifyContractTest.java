@@ -92,6 +92,25 @@ class EmbedControllerVerifyContractTest {
     }
 
     @Test
+    void validPassesOmittedOrEmptyTopLevelBlockNoToService() throws Exception {
+        for (String json : List.of("""
+            {"action":"valid"}
+            """, """
+            {"action":"valid","paraffinBlockNo":null}
+            """, """
+            {"action":"valid","paraffinBlockNo":""}
+            """)) {
+            Captured captured = new Captured();
+            var body = MAPPER.readTree(json);
+            controller(captured).verify(9000002006L, body);
+            assertEquals(1, captured.calls);
+            assertEquals("valid", captured.bo.getAction());
+            assertEquals(body.path("paraffinBlockNo").textValue(), captured.bo.getParaffinBlockNo());
+            assertNull(captured.fill);
+        }
+    }
+
+    @Test
     @DisplayName("③ fill 形状不对（不是对象 / 日期格式错）→ 400，service 一次都没被调")
     void malformedFillIs400() {
         for (String json : List.of(

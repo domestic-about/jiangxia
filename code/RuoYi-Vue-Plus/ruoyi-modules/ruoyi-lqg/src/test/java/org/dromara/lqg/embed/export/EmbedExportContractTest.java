@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import cn.idev.excel.annotation.ExcelProperty;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.dromara.lqg.embed.domain.vo.EmbedMarkerVo;
 import org.dromara.lqg.embed.domain.bo.EmbedQueryBo;
 import org.dromara.lqg.embed.domain.vo.EmbedVo;
@@ -12,7 +14,9 @@ import org.dromara.lqg.embed.service.EmbedDictService;
 import org.dromara.lqg.embed.service.EmbedQueryService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpServletResponse;
 
+import java.io.ByteArrayInputStream;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -121,10 +125,13 @@ class EmbedExportContractTest {
     }
 
     @Test
-    void exportSpeciesUsesDisplayValueAndPassesFilterToQuery() {
+    void exportValidRowLeavesBlockNoCellBlankAndUsesDisplayedSpecies() throws Exception {
         EmbedQueryBo filter = new EmbedQueryBo();
         filter.setSpecies("鸡");
+        filter.setVerifyStatus("valid");
         EmbedVo row = new EmbedVo();
+        row.setVerifyStatus("valid");
+        row.setInternalNo("QA-1");
         row.setRecordedSpecies("鸡");
         row.setSampleSpecies("人");
         row.setSpecies("鸡");
@@ -132,6 +139,7 @@ class EmbedExportContractTest {
             @Override
             public List<EmbedVo> exportRows(EmbedQueryBo bo) {
                 assertEquals("鸡", bo.getSpecies());
+                assertEquals("valid", bo.getVerifyStatus());
                 return List.of(row);
             }
         };
@@ -141,7 +149,14 @@ class EmbedExportContractTest {
                 return Map.of();
             }
         });
-        assertEquals("鸡", export.rowsOf(filter).get(0).getSpecies());
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        export.export(filter, response);
+        try (var workbook = WorkbookFactory.create(new ByteArrayInputStream(response.getContentAsByteArray()))) {
+            Row exported = workbook.getSheetAt(0).getRow(1);
+            assertNull(exported.getCell(0, Row.MissingCellPolicy.RETURN_BLANK_AS_NULL));
+            assertEquals("QA-1", exported.getCell(1).getStringCellValue());
+            assertEquals("鸡", exported.getCell(EXPORT_HEADER.indexOf("种属")).getStringCellValue());
+        }
     }
 
     @Test

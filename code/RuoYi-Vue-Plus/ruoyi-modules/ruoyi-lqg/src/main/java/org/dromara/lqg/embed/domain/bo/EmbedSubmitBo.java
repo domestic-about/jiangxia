@@ -19,7 +19,7 @@ import java.io.Serial;
  *
  * <p>★ <b>{@code PUT} 是「补填」语义</b>（ticket §1「这张表会被反复打开补填」、
  * EMBED-MP-001 的「补填就是修改」）：<b>只改传了的字段</b>，没传的保持库里现值。
- * 七个工序时间全部可空、保存不要求填完 —— 建块当天只有石蜡块编号。
+ * 石蜡块编号与七个工序时间均可留空或清空。
  * {@code markers} 是唯一例外：<b>传了（哪怕传空数组）就整组替换</b>（ticket §2），
  * 没传（{@code null}）则不动。
  *
@@ -47,7 +47,7 @@ public class EmbedSubmitBo extends EmbedFillBo {
     @Schema(description = "手填样本编号（内部录入；与所挂样本 id 二选一，最多 64 字）")
     private String manualSampleNo;
 
-    @Schema(description = "石蜡块编号（内部新增必填、全库唯一；外部送样核验前为空）")
+    @Schema(description = "石蜡块编号（选填，可清空；非空时最多 64 字且全库唯一）")
     private String paraffinBlockNo;
 
 }

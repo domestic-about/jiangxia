@@ -252,6 +252,12 @@ function fieldValue(key: EmbedFieldKey): string {
   return (form.value as unknown as Record<string, string>)[key] ?? ''
 }
 
+function fieldPlaceholder(key: EmbedFieldKey): string | undefined {
+  if (key === 'sampleId' && canEnterSampleNo.value) return '请选择或填写'
+  if (key === 'paraffinBlockNo') return '请填写（选填）'
+  if (key === 'sampleType' && hints.value.length) return `${hints.value[0]} 等`
+}
+
 function setField(key: EmbedFieldKey, value: string) {
   // ★ V25：「选择样本」那一格的值**只能**从选择器回填（`onSamplePicked` 同时写 sampleId 与显示文字）。
   //   以前这格是可打字的输入框，打的字经这里原样写进 `sampleId` —— 提交出去就是一个不存在的样本 id。
@@ -388,8 +394,9 @@ async function submit() {
     uni.showToast({ title: canEnterSampleNo.value ? '请选择样本或填写样本编号' : '请选择样本', icon: 'none' })
     return
   }
-  if (isInternal.value && mode.value === 'new' && !form.value.paraffinBlockNo.trim()) {
-    uni.showToast({ title: '请填石蜡块编号', icon: 'none' })
+  const blockNo = form.value.paraffinBlockNo.trim()
+  if (isInternal.value && blockNo && Array.from(blockNo).length > 64) {
+    uni.showToast({ title: '石蜡块编号不能超过 64 字', icon: 'none' })
     return
   }
   if (Array.from(form.value.species.trim()).length > SPECIES_MAX) {
@@ -504,11 +511,11 @@ async function submit() {
               :label="spec.key === 'sampleId' && canEnterSampleNo ? '样本编号' : spec.label"
               :control="spec.control"
               :readonly="!spec.editable"
-              :required="spec.key === 'sampleId' || (isInternal && spec.key === 'paraffinBlockNo')" marker-side="after"
+              :required="spec.key === 'sampleId'" marker-side="after"
               :mono="spec.key === 'sampleId' || spec.key === 'paraffinBlockNo'"
               :maxlength="fieldMaxlength(spec.key)"
               :model-value="spec.key === 'sampleId' ? form.sampleLabel : fieldValue(spec.key)"
-              :placeholder="spec.key === 'sampleId' && canEnterSampleNo ? '请选择或填写' : spec.key === 'sampleType' && hints.length ? `${hints[0]} 等` : undefined"
+              :placeholder="fieldPlaceholder(spec.key)"
               @update:model-value="(v: string) => setField(spec.key, v)"
               @pick="onPick(spec)"
             />

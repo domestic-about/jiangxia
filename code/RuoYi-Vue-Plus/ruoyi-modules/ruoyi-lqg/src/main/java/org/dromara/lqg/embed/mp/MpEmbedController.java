@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
  * GET  /mp/int/embed/list   内部管理表格页（全表 + 搜索/核验状态/染色筛选）与
  *                           「历史编辑记录」（sort=recent，可选 mine=true）
  * GET  /mp/int/embed/{id}   详情（带 updateByName / updateTime / handlerName / mine / editable）
- * POST /mp/int/embed        首页点表新增一条（内部录入直接 valid、石蜡块编号必填）
+ * POST /mp/int/embed        首页点表新增一条（内部录入直接 valid、石蜡块编号选填）
  * PUT  /mp/int/embed        补填 / 修改（谁录的都能改；待核验 / 无效 → 400）
  * </pre>
  *

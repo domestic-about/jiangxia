@@ -39,7 +39,7 @@ import java.util.List;
  * <ul>
  *   <li>只能挂到<b>已核验有效</b>的样本（{@code verify_status='valid'}）—— 挂到待核验样本会让
  *       「样本编号」这一格为空（accept 2 第 4 段点名这一形态）；</li>
- *   <li><b>石蜡块编号必填</b>且全库唯一（accept 2 第 6 段：内部建的块没有编号 → 红）；</li>
+ *   <li>石蜡块编号选填，填写时最多 64 字且全库唯一；</li>
  *   <li>落库 {@code submit_source='internal'}、{@code verify_status='valid'}、
  *       {@code submitter_id = verify_by = 当前用户}（accept 2 第 7 段断的就是这四列）；</li>
  *   <li>{@code tissue_receive_time} 未传则带样本的收样日期、{@code tissue_process_time}
@@ -88,11 +88,8 @@ public class EmbedService {
         validateSampleReference(bo.getSampleId(), manualSampleNo, true);
         // 选择主档时仍只允许关联已核验有效的样本。
         Sample sample = bo.getSampleId() == null ? null : requireValidSample(bo.getSampleId());
-        // ② 石蜡块编号必填 + 全库唯一
+        // ② 石蜡块编号选填，填写时校验长度与唯一性
         String blockNo = EmbedBlockNoGuard.normalized(bo.getParaffinBlockNo());
-        if (blockNo == null) {
-            throw new ServiceException("内部录入石蜡包埋必须填石蜡块编号");
-        }
         blockNoGuard.requireUnique(blockNo, null);
         // ③ 补填段：长度、染色组合 + marker 表达（字典外的值一律拒）—— 与修改、核验时补填同一份规则（EmbedFillWriter）
         EmbedFillWriter.Prepared fill = fillWriter.prepare(PatchBody.of(bo, new LinkedHashSet<>(EmbedFillRules.ALL_KEYS)));
@@ -157,7 +154,7 @@ public class EmbedService {
      *   <li>键<b>没出现</b> → 不动（补填：只传做完的那一步工序时间）；</li>
      *   <li>键出现、值为 {@code null} / 空串 → <b>清空</b>（工序时间填错了能清掉 —— 以前「null = 不动」，
      *       工作台抽屉里清掉切片时间点保存，提示已保存而库里还在，切片染色提示一直显示「已切片」）；</li>
-     *   <li>清必填项（所挂样本、石蜡块编号）→ 400，不假装成功。</li>
+     *   <li>石蜡块编号可清空；清空后仍须有样本关联或适用的手填样本编号。</li>
      * </ul>
      *
      * <p>★ 待核验 / 无效的记录直接 400（ticket §2 第 6 条）：核验是带必填项的状态转移，
@@ -197,12 +194,9 @@ public class EmbedService {
                 }
                 patch.set(Embed::getSampleId, sampleId).set(Embed::getManualSampleNo, manualNo);
             }
-            // 石蜡块编号：必填、全库唯一（排除自己）—— 传了空值 → 400
+            // 石蜡块编号：传空值清空，非空值查重时排除本条记录
             if (body.has("paraffinBlockNo")) {
                 String blockNo = EmbedBlockNoGuard.normalized(bo.getParaffinBlockNo());
-                if (blockNo == null) {
-                    throw new ServiceException("石蜡块编号不能为空", 400);
-                }
                 blockNoGuard.requireUnique(blockNo, exists.getId());
                 patch.set(Embed::getParaffinBlockNo, blockNo);
             }
