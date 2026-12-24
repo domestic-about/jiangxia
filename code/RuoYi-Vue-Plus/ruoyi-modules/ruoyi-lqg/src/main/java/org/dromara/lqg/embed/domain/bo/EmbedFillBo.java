@@ -10,13 +10,13 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * 石蜡包埋记录的<b>补填段</b>：身份（{@code id} / 所挂样本）与石蜡块编号以外、工作台抽屉里能填的全部 15 项。
+ * 石蜡包埋记录的<b>补填段</b>：身份（{@code id} / 所挂样本）与石蜡块编号以外、工作台抽屉里能填的字段。
  *
  * <p>★ 分两组（口径：{@code UI:mp.embed.form}、{@code FLOW:F-EMBED-01.step6 / step7}，键清单在
  * {@code EmbedFillRules}）：
  * <ul>
- *   <li><b>外部送样填的两项</b>：样本类型、类器官来源类型；</li>
- *   <li><b>实验室补填的 13 项</b>：七个工序时间、包埋人、染色（含「其他」的名称）、marker、操作人、备注 ——
+ *   <li><b>送检段</b>：样本类型、类器官来源类型、种属；</li>
+ *   <li><b>实验室补填项</b>：收样类别、七个工序时间、包埋人、染色（含「其他」的名称）、marker、操作人、备注 ——
  *       外部填写页「都不渲染（实验室核验有效后填）」。</li>
  * </ul>
  *
@@ -40,6 +40,9 @@ public class EmbedFillBo implements Serializable {
 
     @Schema(description = "样本类型（≤ 50 字）", maxLength = 50)
     private String sampleType;
+
+    @Schema(description = "记录种属，选填；留空沿用关联样本", maxLength = 50)
+    private String species;
 
     /** 手动选择的收样类别；tissue / organoid，历史未选择为null。 */
     private String receiptKind;

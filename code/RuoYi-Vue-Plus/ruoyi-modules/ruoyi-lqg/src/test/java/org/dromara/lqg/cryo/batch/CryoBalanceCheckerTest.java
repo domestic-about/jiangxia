@@ -1,6 +1,7 @@
 package org.dromara.lqg.cryo.batch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.dromara.common.core.exception.ServiceException;
@@ -159,16 +160,18 @@ class CryoBalanceCheckerTest {
     }
 
     @Test
-    @DisplayName("⑧ 代数格式 ^P\\d{1,3}$：3 / p3 / P1234 / 空 都被拒，P3 / P12 通过")
+    @DisplayName("⑧ 代数格式 ^P\\d{1,3}$：空值通过，p3 归一化；3 / P1234 被拒")
     void passageFormat() {
-        assertEquals("P3", CryoBalanceChecker.requirePassage(" P3 "));
+        assertEquals("P3", CryoBalanceChecker.requirePassage(" p3 "));
         assertEquals("P12", CryoBalanceChecker.requirePassage("P12"));
         assertEquals("P999", CryoBalanceChecker.requirePassage("P999"));
-        for (String bad : List.of("3", "p3", "P1234", "第3代", "P", "")) {
+        for (String bad : List.of("3", "P1234", "第3代", "P")) {
             assertThrows(ServiceException.class, () -> CryoBalanceChecker.requirePassage(bad),
                 "代数 " + bad + " 必须被拒");
         }
-        assertThrows(ServiceException.class, () -> CryoBalanceChecker.requirePassage(null));
+        assertNull(CryoBalanceChecker.requirePassage(null));
+        assertNull(CryoBalanceChecker.requirePassage(""));
+        assertNull(CryoBalanceChecker.requirePassage(" \t "));
     }
 
     @Test

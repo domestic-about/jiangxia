@@ -10,8 +10,7 @@
 // ★ `sort=recent`（CR-20260918-07）是**历史编辑记录**那一档的取数口：默认**中心全部内部人员**
 //   （**不带 `mine`**），开关打开才**另外**带 `mine=true` 收窄到本人；行上带 `handlerName`
 //   （经手人 = 最后修改人，没改过就是创建人）与 `mine`。表格页两个都不带（带了就不是全表）。
-// ★ 外部 `PUT /mp/ext/embed/{id}` 是**覆盖两个字段**（AUTH-EXT-002 WARN-3：不传会被清成 null），
-//   所以外部的提交体**永远两个字段都带**。
+// ★ 外部 `PUT /mp/ext/embed/{id}` 覆盖送检字段（AUTH-EXT-002 WARN-3：不传会被清成 null）。
 import type { EmbedMarker, EmbedRow, SampleRow } from '@/api/sample'
 import type { LedgerFilters, LedgerRow } from '@/api/ledger'
 import { PAGE_SIZE } from '@/utils/paging'
@@ -32,8 +31,6 @@ export interface EmbedDetail extends EmbedRow {
   manualSampleNo?: string | null
   internalNo?: string | null
   sourceUnitName?: string | null
-  /** 所挂样本的种属（内部详情读时带出，CR-20261009-18；外部详情没有这个键） */
-  species?: string | null
   /** 所挂样本自己的核验状态（与这条送样的状态不是一回事） */
   sampleVerifyStatus?: string | null
   submitSource?: string | null
@@ -82,7 +79,7 @@ export interface EmbedMarkerValue {
   expression: string
 }
 
-/** 石蜡包埋表单值（内外部共用一份；外部只渲染其中的三项） */
+/** 石蜡包埋表单值（内外部共用一份） */
 export interface EmbedFormValue {
   receiptKind?: string
   /** 所挂样本 id（字符串形式，选项里给的就是字符串） */
@@ -90,6 +87,8 @@ export interface EmbedFormValue {
   manualSampleNo: string
   /** 选样本那一格显示什么（内部编号 / 送检单号）—— 只用于显示，不提交 */
   sampleLabel: string
+  /** 本条记录的手填种属，空串表示沿用所挂样本 */
+  species: string
   paraffinBlockNo: string
   sampleType: string
   organoidSourceType: string
@@ -118,6 +117,7 @@ export function emptyEmbedForm(): EmbedFormValue {
     sampleId: '',
     manualSampleNo: '',
     sampleLabel: '',
+    species: '',
     receiptKind: '',
     paraffinBlockNo: '',
     sampleType: '',
@@ -144,6 +144,10 @@ function str(value: unknown): string {
   return value === null || value === undefined ? '' : String(value)
 }
 
+function trimToNull(value: string): string | null {
+  return value.trim() || null
+}
+
 /** 详情 → 表单值（详情没给的键回落空串，绝不 undefined，免得 v-model 变 uncontrolled） */
 export function toEmbedFormValue(detail: Partial<EmbedDetail> | null | undefined): EmbedFormValue {
   const base = emptyEmbedForm()
@@ -155,6 +159,7 @@ export function toEmbedFormValue(detail: Partial<EmbedDetail> | null | undefined
     manualSampleNo: str(detail.manualSampleNo),
     // 选样本那一格的显示值：内部是内部编号，外部（VO 里根本没有这个键）落到送检单号
     sampleLabel: sampleLabelOf(detail),
+    species: str(detail.recordedSpecies),
     receiptKind: str(detail.receiptKind),
     paraffinBlockNo: str(detail.paraffinBlockNo),
     sampleType: str(detail.sampleType),
@@ -218,6 +223,7 @@ export function internalEmbedPayload(form: EmbedFormValue): Record<string, unkno
   return {
     sampleId: form.sampleId || null,
     manualSampleNo: form.manualSampleNo.trim() || null,
+    species: trimToNull(form.species),
     receiptKind: form.receiptKind || null,
     paraffinBlockNo: form.paraffinBlockNo.trim(),
     sampleType: form.sampleType.trim(),
@@ -258,15 +264,14 @@ export function internalEmbedPatch(id: string, form: EmbedFormValue): Record<str
 /**
  * 外部提交 / 改后重提体（`POST /mp/ext/embed`、`PUT /mp/ext/embed/{id}`）。
  *
- * ★ **两个字段都带**：外部那条 PUT 是「覆盖」不是补丁（AUTH-EXT-002 WARN-3），
- *   少带一个会把库里的值清成 null。石蜡块编号 / 工序 / 染色 / marker / 包埋人 / 操作人 /
- *   备注**一个都不带**（后端 `ExtEmbedSubmitBo` 里也没有这些键）。
+ * 每次都提交完整的送检字段（后端 `ExtEmbedSubmitBo`），空种属发 null 恢复样本默认。
  */
 export function externalEmbedPayload(form: EmbedFormValue): Record<string, unknown> {
   return {
     sampleId: form.sampleId,
     sampleType: form.sampleType.trim(),
     organoidSourceType: form.organoidSourceType.trim(),
+    species: trimToNull(form.species),
   }
 }
 

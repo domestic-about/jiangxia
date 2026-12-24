@@ -57,7 +57,7 @@ public class EmbedQueryBo extends PageQuery {
     @Schema(description = "内部编号（所挂样本的，等值）")
     private String internalNo;
 
-    @Schema(description = "种属（所挂样本的，等值；传 __none__ 查样本还没填种属的，CR-20261009-18）")
+    @Schema(description = "石蜡包埋实际种属（记录手填优先，关联样本兜底；等值，__none__ 查未填）")
     private String species;
 
     /**

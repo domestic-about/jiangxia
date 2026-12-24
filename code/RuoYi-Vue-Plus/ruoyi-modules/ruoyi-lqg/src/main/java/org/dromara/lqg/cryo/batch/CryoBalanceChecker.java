@@ -158,22 +158,27 @@ public final class CryoBalanceChecker {
     }
 
     /**
-     * 代数格式：{@code P} + 1~3 位数字（如 {@code P3} / {@code P12}）。
-     *
-     * <p>★ {@code 3} / {@code p3} / {@code 第3代} 一律拒（ticket §2 + accept 2 第 1 段）：
-     * 冻存样品名称是手填的自由文本（系统不解析），但「代数」是单独一栏、要能排序与导出，
-     * 一列里混进 {@code 3} 与 {@code P3} 会让导出和筛选全乱。
+     * 代数选填，有值时须为 {@code P} + 1~3 位数字（如 {@code P3} / {@code P12}）。
      *
      * @param passage 入参
-     * @return 去掉首尾空白后的代数
-     * @throws ServiceException 格式不符
+     * @return 归一化后的代数，未填时返回 {@code null}
+     * @throws ServiceException 非空且格式不符
      */
     public static String requirePassage(String passage) {
-        String value = passage == null ? null : passage.trim();
-        if (StringUtils.isBlank(value) || !value.matches("^P\\d{1,3}$")) {
+        String value = normalizePassage(passage);
+        if (value != null && !value.matches("^P\\d{1,3}$")) {
             throw new ServiceException("代数格式不对，应形如 P3（P + 1~3 位数字）：" + passage, 400);
         }
         return value;
+    }
+
+    /** 去掉首尾空白并将开头的小写 p 转为大写。 */
+    public static String normalizePassage(String passage) {
+        String value = passage == null ? null : passage.trim();
+        if (StringUtils.isBlank(value)) {
+            return null;
+        }
+        return value.charAt(0) == 'p' ? "P" + value.substring(1) : value;
     }
 
     /**

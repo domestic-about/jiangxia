@@ -65,6 +65,10 @@ const rows = computed(() => {
   if (type) {
     out.push({ label: '样本类型', value: type })
   }
+  const species = str(src.species).trim()
+  if (species) {
+    out.push({ label: '种属', value: species })
+  }
   const times: Array<[string, string]> = [
     ['组织收样', str(src.tissueReceiveTime)],
     ['组织处理', str(src.tissueProcessTime)],

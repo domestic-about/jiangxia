@@ -179,10 +179,27 @@ describe('cryoFormProblem：只管「填没填、格式对不对」', () => {
     }
   })
 
-  it('样本 / 名称 / 代数 / 日期 / 数量逐条挡住', () => {
+  it.each(['', '  '])('代数 %j 可留空，新增和修改都发 null', (passage) => {
+    const form = { ...valid(), passage }
+    expect(cryoFormProblem(form)).toBe('')
+    expect(cryoPayload(form).passage).toBeNull()
+    expect(cryoPatch('3001', form).passage).toBeNull()
+  })
+
+  it('代数允许小写 p，新增和修改都提交去空白的大写 P 格式', () => {
+    const form = { ...valid(), passage: ' p123 ' }
+    expect(cryoFormProblem(form)).toBe('')
+    expect(cryoPayload(form).passage).toBe('P123')
+    expect(cryoPatch('3001', form).passage).toBe('P123')
+  })
+
+  it.each(['3', 'P', 'p1234'])('非空代数 %j 格式错误时拦截', (passage) => {
+    expect(cryoFormProblem({ ...valid(), passage })).toBe('代数格式不对，应形如 P3')
+  })
+
+  it('样本 / 名称 / 日期 / 数量逐条挡住', () => {
     expect(cryoFormProblem({ ...valid(), sampleId: '' })).toContain('选择样本')
     expect(cryoFormProblem({ ...valid(), cryoName: ' ' })).toContain('冻存样品名称')
-    expect(cryoFormProblem({ ...valid(), passage: '3' })).toContain('代数')
     expect(cryoFormProblem({ ...valid(), freezeTime: '' })).toContain('冻存时间')
     expect(cryoFormProblem({ ...valid(), initQty: '0' })).toContain('正整数')
     expect(cryoFormProblem({ ...valid(), initQty: 'x' })).toContain('正整数')

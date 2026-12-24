@@ -6,6 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import cn.idev.excel.annotation.ExcelProperty;
 import org.dromara.lqg.embed.domain.vo.EmbedMarkerVo;
+import org.dromara.lqg.embed.domain.bo.EmbedQueryBo;
+import org.dromara.lqg.embed.domain.vo.EmbedVo;
+import org.dromara.lqg.embed.service.EmbedDictService;
+import org.dromara.lqg.embed.service.EmbedQueryService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -114,6 +118,30 @@ class EmbedExportContractTest {
         for (String banned : List.of("创建时间", "核验状态", "样本ID", "内部编号", "marker 的表达情况")) {
             assertTrue(!actual.contains(banned), "导出视图不该出现「" + banned + "」这一列");
         }
+    }
+
+    @Test
+    void exportSpeciesUsesDisplayValueAndPassesFilterToQuery() {
+        EmbedQueryBo filter = new EmbedQueryBo();
+        filter.setSpecies("鸡");
+        EmbedVo row = new EmbedVo();
+        row.setRecordedSpecies("鸡");
+        row.setSampleSpecies("人");
+        row.setSpecies("鸡");
+        EmbedQueryService query = new EmbedQueryService(null, null, null, null) {
+            @Override
+            public List<EmbedVo> exportRows(EmbedQueryBo bo) {
+                assertEquals("鸡", bo.getSpecies());
+                return List.of(row);
+            }
+        };
+        EmbedExportService export = new EmbedExportService(query, new EmbedDictService(null) {
+            @Override
+            public Map<String, String> labels(String dictType) {
+                return Map.of();
+            }
+        });
+        assertEquals("鸡", export.rowsOf(filter).get(0).getSpecies());
     }
 
     @Test

@@ -98,6 +98,12 @@ export interface EmbedRow {
   paraffinBlockNo?: string | null
   sampleType?: string | null
   organoidSourceType?: string | null
+  /** 实际种属：记录手填优先，留空沿用所挂样本 */
+  species?: string | null
+  /** 本条记录的手填种属 */
+  recordedSpecies?: string | null
+  /** 所挂样本的种属 */
+  sampleSpecies?: string | null
   tissueReceiveTime?: string | null
   tissueProcessTime?: string | null
   agaroseEmbedTime?: string | null

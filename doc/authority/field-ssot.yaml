@@ -144,7 +144,7 @@ tables:
       - { name: invalid_reason, type: str, length: 200, nullable: true, comment: "判无效的原因（外部可见）" }
       - { name: source_unit_id, type: id, nullable: true, comment: "FK→t_lqg_source_unit.id；自填单位名时为空。外部提交时后端按提交人绑定的单位挂 id（单位名与绑定单位同名即挂），只接受本人绑定的单位；实验室核验时可改选正式单位归口（CR-20260923-09）" }
       - { name: source_unit_name, type: str, length: 100, nullable: false, comment: "来源单位名称（导出用；选了单位就存单位名快照）" }
-      - { name: species, type: str, length: 50, nullable: true, comment: "种属（CR-20261009-18，甲方 2026-10-09）：两类都必填（服务层 SubmitSegmentRules 校验，列可空 = 本需求之前录的老记录）；文本，常用值来自字典 lqg_species（人 / 鼠兔 / 移植猪 / 鸡），列表里没有的可以手填；属于送检段（外部可填、待核验 / 无效时可改，核验时实验室可改，外部看得到）；石蜡包埋、样本质控表读所挂样本的这一列；冻存批次未手填种属时沿用本列。迁移 V202610091000" }
+      - { name: species, type: str, length: 50, nullable: true, comment: "种属（CR-20261009-18，甲方 2026-10-09）：两类都必填（服务层 SubmitSegmentRules 校验，列可空 = 本需求之前录的老记录）；文本，常用值来自字典 lqg_species（人 / 鼠兔 / 移植猪 / 鸡），列表里没有的可以手填；属于送检段（外部可填、待核验 / 无效时可改，核验时实验室可改，外部看得到）；样本质控表读本列；石蜡包埋记录和冻存批次未手填种属时沿用本列。迁移 V202610091000" }
       - { name: donor_name, type: str, length: 255, nullable: true, comment: "★ 供体姓名，加密落库（ADR-0006，实现为 SampleFieldCipher 手工加解密，与 @EncryptField 等价），只支持精确查询；外部提交的组织样本必填，内部录入选填（后端校验，CR-20260923-09）；organoid 类可空" }
       - { name: gender, type: dict, length: 16, dict: lqg_gender, nullable: true, comment: "性别 male / female / unknown" }
       - { name: age, type: str, length: 20, nullable: true, comment: "年龄（文本：56 / 3月龄，模板没限定单位）" }
@@ -190,6 +190,7 @@ tables:
       - { name: sample_type, type: str, length: 50, nullable: true, comment: "样本类型（自由文本，联想词来自字典 lqg_hint_sample_type）" }
       - { name: receipt_kind, type: str, length: 16, nullable: true, comment: "手动收样类别：tissue组织/organoid类器官；历史未选为空，不推断" }
       - { name: organoid_source_type, type: str, length: 100, nullable: true, comment: "类器官来源类型" }
+      - { name: species, type: str, length: 50, nullable: true, comment: "石蜡包埋记录手填种属，为空时沿用已关联样本种属；属于送检段，内外部可填，判有效与判无效均可更改。迁移 V202612241000（CR-20261224-43）" }
       - { name: tissue_receive_time, type: date, nullable: true, comment: "收样时间（表单按手选receipt_kind显示组织或类器官前缀；默认带样本收样日期，可改）" }
       - { name: tissue_process_time, type: date, nullable: true, comment: "处理时间（表单按手选receipt_kind显示组织或类器官前缀；默认带样本处理时间日期部分，可改）" }
       - { name: agarose_embed_time, type: date, nullable: true, comment: "琼脂糖包埋样本时间" }
@@ -239,7 +240,7 @@ tables:
       - { name: species, type: str, length: 50, nullable: true, comment: "冻存批次手填种属；为空时沿用已关联样本种属（CR-20261222-42）" }
       - { name: cryo_name, type: str, length: 100, nullable: false, comment: "冻存样品名称（如 hli39-GZ-N-P3-EM2-2e5），手填，系统不解析；选样本后用「内部编号-」预填" }
       - { name: passage_cycle_days, type: int, nullable: true, comment: "传代周期：每 X 天，选填正整数，手动输入；历史记录留空，不参与冻存超期判定。迁移 V202610311000（CR-20261031-24）" }
-      - { name: passage, type: str, length: 10, nullable: false, comment: "★ 代数，形如 P3（正则 ^P\\d{1,3}$）；同一样本多条批次的代数不要求连续" }
+      - { name: passage, type: str, length: 10, nullable: true, comment: "代数，选填，有值时去首尾空白、开头 p 转 P，须形如 P3（正则 ^P\\d{1,3}$）；同一样本多条批次的代数不要求连续。迁移 V202612241000（CR-20261224-43）" }
       - { name: freeze_time, type: date, nullable: false, comment: "冻存时间（超期提醒从它起算）" }
       - { name: init_qty, type: int, nullable: false, comment: "冻存数量/支（初始支数，>0；可改，改后按时间逐笔算剩余不得为负，见 FLOW:F-CRYO-02.step5）" }
       - { name: density, type: str, length: 50, nullable: true, comment: "冻存密度（文本，如 2e5）" }

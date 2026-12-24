@@ -7,11 +7,15 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import cn.dev33.satoken.annotation.SaCheckRole;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import org.dromara.lqg.embed.domain.bo.EmbedQueryBo;
 import org.dromara.lqg.embed.domain.bo.EmbedSubmitBo;
+import org.dromara.lqg.embed.service.EmbedService;
+import org.dromara.lqg.sample.domain.bo.PatchBody;
+import org.dromara.lqg.sample.service.PatchBodyReader;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -103,6 +107,34 @@ class MpEmbedContractTest {
      * 本包自己注入 mapper 直写，就会绕过编号唯一性、染色字典与状态闸三处判据
      * （accept 2 的三段「被拒之后库里不变」正是靠这三处）。
      */
+    @Test
+    void speciesPostAndPatchReachTheSharedWriterWithKeyPresence() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        var creates = new java.util.ArrayList<EmbedSubmitBo>();
+        var patches = new java.util.ArrayList<PatchBody<EmbedSubmitBo>>();
+        EmbedService writer = new EmbedService(null, null, null, null, null) {
+            @Override
+            public Long create(EmbedSubmitBo bo) {
+                creates.add(bo);
+                return 1L;
+            }
+
+            @Override
+            public void update(PatchBody<EmbedSubmitBo> body) {
+                patches.add(body);
+            }
+        };
+        var controller = new MpEmbedController(new MpEmbedService(null, writer), new PatchBodyReader(mapper));
+        controller.create(mapper.readValue("{\"species\":\" 鸡 \"}", EmbedSubmitBo.class));
+        controller.update(mapper.readTree("{\"id\":1,\"species\":null}"));
+        controller.update(mapper.readTree("{\"id\":1,\"remark\":\"备注\"}"));
+
+        assertEquals(" 鸡 ", creates.get(0).getSpecies());
+        assertTrue(patches.get(0).has("species"));
+        assertNull(patches.get(0).value().getSpecies());
+        assertFalse(patches.get(1).has("species"));
+    }
+
     @Test
     void mpPackageNeverHoldsAMapper() {
         for (Class<?> type : new Class<?>[]{MpEmbedService.class, MpEmbedQueryBo.class, MpEmbedController.class}) {

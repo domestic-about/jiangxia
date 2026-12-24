@@ -24,8 +24,8 @@ import java.io.Serializable;
  * 现在随核验结论<b>同一个事务、同一条 UPDATE</b> 落库，规则与普通保存 {@code PUT /lqg/embed} 同一份
  * （{@code EmbedFillWriter}），补丁语义：没带的键不动、带了空值清空、{@code markers} 带了就整组替换。
  * <ul>
- *   <li>判为有效：15 项都收；</li>
- *   <li>判为无效：只收样本类型、类器官来源类型（外部送样填的两项）；工序、包埋人、染色、marker、操作人、备注是
+ *   <li>判为有效：补填段全部字段都收；</li>
+ *   <li>判为无效：只收送检段的样本类型、类器官来源类型、种属；工序、包埋人、染色、marker、操作人、备注是
  *       「实验室核验有效后填」的，带了 → 400、库里不变（不静默丢）；</li>
  *   <li>{@code fill} 里带 {@code sampleId} / {@code paraffinBlockNo} → 400（所挂样本核验时不能换；编号用顶层键）。</li>
  * </ul>
@@ -54,7 +54,7 @@ public class EmbedVerifyBo implements Serializable {
      * 核验抽屉里一并保存的补填段（可选；补丁语义）。接口层按原始 JSON 读出「带了哪些键」再交给
      * {@code EmbedVerifyService}（区分「没带」与「带了 null」），本字段同时是接口文档里的形状。
      */
-    @Schema(description = "补填段（可选；与核验结论同一事务保存，补丁语义同 PUT /lqg/embed；判无效只收 sampleType / organoidSourceType）")
+    @Schema(description = "补填段（可选；与核验结论同一事务保存，补丁语义同 PUT /lqg/embed；判无效只收 sampleType / organoidSourceType / species）")
     private EmbedFillBo fill;
 
 }

@@ -5,25 +5,33 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.lqg.cryo.batch.domain.bo.CryoQueryBo;
 import org.dromara.lqg.cryo.export.CryoExportService;
+import org.dromara.lqg.embed.controller.EmbedController;
 import org.dromara.lqg.embed.domain.bo.EmbedQueryBo;
+import org.dromara.lqg.embed.domain.vo.EmbedVo;
 import org.dromara.lqg.embed.export.EmbedExportService;
+import org.dromara.lqg.embed.service.EmbedDictService;
+import org.dromara.lqg.embed.service.EmbedQueryService;
 import org.dromara.lqg.sample.domain.bo.SampleQueryBo;
 import org.dromara.lqg.sample.export.SampleExportService;
 import org.dromara.lqg.sample.export.SampleOrganoidExportVo;
 import org.dromara.lqg.sample.export.SampleTissueExportVo;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.zip.ZipFile;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -198,6 +206,51 @@ class MpExportContractTest {
         assertFalse(disposition.contains("_石蜡"), "被 ExcelUtil 的随机 UUID 前缀改写了：" + disposition);
         assertTrue(String.valueOf(response.getContentType()).contains("spreadsheetml"),
             String.valueOf(response.getContentType()));
+    }
+
+    @Test
+    void embedExportsUseEffectiveSpeciesInBothWorkbooks(@TempDir Path tempDir) throws Exception {
+        EmbedQueryBo filter = new EmbedQueryBo();
+        filter.setSpecies("记录种属");
+        EmbedVo row = new EmbedVo();
+        row.setSpecies("记录种属");
+        row.setRecordedSpecies("记录种属");
+        row.setSampleSpecies("样本种属");
+        EmbedQueryService query = new EmbedQueryService(null, null, null, null) {
+            @Override
+            public List<EmbedVo> exportRows(EmbedQueryBo bo) {
+                assertSame(filter, bo);
+                return List.of(row);
+            }
+        };
+        EmbedExportService export = new EmbedExportService(query, new EmbedDictService(null) {
+            @Override
+            public Map<String, String> labels(String dictType) {
+                return Map.of();
+            }
+        });
+        var workbench = new MockHttpServletResponse();
+        new EmbedController(null, null, null, export, null).export(filter, workbench);
+        var miniProgram = new MockHttpServletResponse();
+        new MpExportController(new SysExportService(null, export, null)).embed(filter, miniProgram);
+
+        for (MockHttpServletResponse response : List.of(workbench, miniProgram)) {
+            Path file = Files.createTempFile(tempDir, "embed-", ".xlsx");
+            Files.write(file, response.getContentAsByteArray());
+            StringBuilder xml = new StringBuilder();
+            try (var zip = new ZipFile(file.toFile())) {
+                for (String entryName : List.of("xl/sharedStrings.xml", "xl/worksheets/sheet1.xml")) {
+                    var entry = zip.getEntry(entryName);
+                    if (entry != null) {
+                        try (var content = zip.getInputStream(entry)) {
+                            xml.append(new String(content.readAllBytes(), StandardCharsets.UTF_8));
+                        }
+                    }
+                }
+            }
+            assertTrue(xml.toString().contains("记录种属"));
+            assertFalse(xml.toString().contains("样本种属"));
+        }
     }
 
     /**

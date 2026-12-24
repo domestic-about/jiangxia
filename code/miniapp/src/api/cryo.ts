@@ -159,6 +159,10 @@ export function toCryoFormValue(detail: Partial<CryoBatchRow> | null | undefined
   }
 }
 
+function normalizePassage(passage: string): string {
+  return passage.trim().replace(/^p/, 'P')
+}
+
 /**
  * 提交体（`POST /mp/int/cryo/batch`、`PUT /mp/int/cryo/batch`）。
  *
@@ -173,7 +177,7 @@ export function cryoPayload(form: CryoFormValue): Record<string, unknown> {
     manualSampleNo: form.manualSampleNo.trim() || null,
     species: form.species.trim() || null,
     cryoName: form.cryoName.trim(),
-    passage: form.passage.trim(),
+    passage: normalizePassage(form.passage) || null,
     passageCycleDays: form.passageCycleDays.trim() === '' ? null : Number(form.passageCycleDays),
     freezeTime: form.freezeTime || null,
     initQty: form.initQty === '' ? null : Number(form.initQty),
@@ -208,7 +212,8 @@ export function cryoFormProblem(form: CryoFormValue): string {
   if (!form.cryoName.trim()) {
     return '请填冻存样品名称'
   }
-  if (!/^P\d{1,3}$/.test(form.passage.trim())) {
+  const passage = normalizePassage(form.passage)
+  if (passage && !/^P\d{1,3}$/.test(passage)) {
     return '代数格式不对，应形如 P3'
   }
   if (!form.freezeTime) {

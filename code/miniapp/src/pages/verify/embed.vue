@@ -19,6 +19,7 @@ import { hasOtherStain, toggleStain } from '@/pages/embed/stain'
 import { goPage } from '@/router/config'
 import { useUserStore } from '@/store/user'
 import { normalizeIdentity } from '@/types/identity'
+import { SPECIES_MAX } from '@/utils/species'
 // ★ 显式 .vue 路径导入（SAMPLE-MP-001 坑 6：只靠 easycom 会让该模块的 .js 产物消失）
 import WdDatetimePicker from 'wot-design-uni/components/wd-datetime-picker/wd-datetime-picker.vue'
 import { backAfterVerify, verifyFailed } from './feedback'
@@ -30,7 +31,7 @@ import { minuteOf, verifyTarget } from './tabs'
 //
 // 入口：「待核验」列表的石蜡包埋页签点一行；「我的 → 内部管理」石蜡包埋表里点一条待核验送样。
 // 与工作台 `EmbedDrawer.vue`（mode=verify）+ `verifyFill.ts` 逐项对齐，后端 `PUT /lqg/embed/{id}/verify` 是权威：
-//   ① 合作单位选的样本（只看）与填的两项（样本类型、类器官来源类型，可以直接改）；
+//   ① 合作单位选的样本（只看）与填写的种属、样本类型、类器官来源类型（可以直接改）；
 //   ② 石蜡块编号：判有效必填（全库唯一，后端判）；
 //   ③ 包埋、切片、染色等工序可以顺手补填，随「判为有效并保存」一起保存（`fill`，只带改过的）；
 //   ④ 判无效要写原因；改过的工序补填项判无效不保存 —— 原因面板里明说（不静默丢）。
@@ -80,6 +81,12 @@ const isPendingNow = computed(() => status.value === 'pending')
 /** 所挂样本是不是已核验有效（判有效的前提） */
 const sampleValid = computed(() => detail.value?.sampleVerifyStatus === 'valid')
 const sampleId = computed(() => String(detail.value?.sampleId ?? ''))
+const sampleSpecies = computed(() => {
+  const d = detail.value
+  if (!d) return ''
+  if (d.sampleSpecies !== undefined) return String(d.sampleSpecies ?? '')
+  return d.recordedSpecies === undefined ? String(d.species ?? '') : ''
+})
 /** 所挂样本那一格：送检单号 · 内部编号（样本还没核验就写它的状态：待核验 / 无效） */
 const sampleLabel = computed(() => {
   const d = detail.value ?? {}
@@ -287,13 +294,20 @@ onUnload(() => uni.$off(VERIFIED_EVENT, refreshSample))
         </view>
         <NoteBar v-else-if="changedCount > 0" :text="`改了 ${changedCount} 项，判为有效时一起保存`" />
 
-        <!-- ① 送检信息：合作单位选的样本（只看）+ 填的两项（可以直接改） -->
+        <!-- ① 送检信息 -->
         <view class="lqg-gl">
           <text>送检信息</text>
           <text class="lqg-gl__x">合作单位填的，可以直接改</text>
         </view>
         <view class="ve__group">
           <FieldRow label="所挂样本" readonly mono :model-value="sampleLabel" />
+          <FieldRow
+            :label="EMBED_LABEL.species"
+            :maxlength="SPECIES_MAX"
+            :model-value="form.species"
+            :placeholder="sampleSpecies ? '默认：' + sampleSpecies : '请填写种属（选填）'"
+            @update:model-value="(v: string) => setField('species', v)"
+          />
           <FieldRow
             :label="EMBED_LABEL.sampleType"
             :maxlength="50"

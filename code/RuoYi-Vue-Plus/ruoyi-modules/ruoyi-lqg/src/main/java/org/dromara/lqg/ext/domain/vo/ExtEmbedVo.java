@@ -15,7 +15,7 @@ import java.util.List;
  *
  * <p>★★ <b>键集合就是白名单</b>（accept 段 1 拿它做差集断言，24 个键）：
  * <pre>
- *   id, sampleId, submitNo, paraffinBlockNo, sampleType, organoidSourceType,
+ *   id, sampleId, submitNo, paraffinBlockNo, sampleType, organoidSourceType, species, recordedSpecies, sampleSpecies,
  *   tissueReceiveTime, tissueProcessTime, agaroseEmbedTime, dehydrateTime, agaroseSendTime,
  *   paraffinEmbedTime, sectionTime, sectioned, stainTypes, stainOther, markers,
  *   verifyStatus, invalidReason, submitterName, mine, editable, embedBy, operatorName
@@ -64,6 +64,15 @@ public class ExtEmbedVo implements Serializable {
 
     @Schema(description = "类器官来源类型")
     private String organoidSourceType;
+
+    @Schema(description = "实际种属：优先记录手填值，否则沿用关联样本")
+    private String species;
+
+    @Schema(description = "记录手填种属（编辑时回显，null 表示沿用关联样本）")
+    private String recordedSpecies;
+
+    @Schema(description = "关联样本的种属，用于编辑时提示默认值")
+    private String sampleSpecies;
 
     @Schema(description = "组织/类器官收样时间")
     @JsonFormat(pattern = "yyyy-MM-dd")

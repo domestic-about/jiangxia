@@ -48,8 +48,8 @@ import java.util.List;
  * <b>拼进同一条 UPDATE</b>，marker 在同一事务里整组替换。校验与落库列都走 {@link EmbedFillWriter}
  * （与普通保存 {@code PUT /lqg/embed} 同一份），并且在任何写库之前：被拒时库里一个字都不变。
  * <ul>
- *   <li>判为有效并保存：补填段 15 项都收（{@code UI:admin.embed.list}「判为有效并保存」）；</li>
- *   <li>判为无效：只收外部送样填的两项（样本类型、类器官来源类型）的更正；实验室补填的 13 项
+ *   <li>判为有效并保存：补填段全部字段都收（{@code UI:admin.embed.list}「判为有效并保存」）；</li>
+ *   <li>判为无效：只收送检段（样本类型、类器官来源类型、种属）的更正；实验室补填项
  *       （{@link EmbedFillRules#LAB_KEYS}）是「实验室核验有效后填」的（{@code UI:mp.embed.form}），
  *       带了 → 400 并写明哪几项，不静默丢 —— 同样本核验「判无效的样本不补收样信息」；</li>
  *   <li>不带 {@code fill} = 补填段一个字都不动（老调用方、accept 脚本行为不变）。</li>
@@ -176,7 +176,7 @@ public class EmbedVerifyService {
     }
 
     /**
-     * 判无效：原因必填；带了补填段只收样本类型、类器官来源类型（外部送样填的两项），拼进同一条 UPDATE。
+     * 判无效：原因必填；带了补填段只收送检段的样本类型、类器官来源类型、种属，拼进同一条 UPDATE。
      */
     private void applyInvalid(Embed embed, EmbedVerifyBo bo, PatchBody<EmbedFillBo> fill, Long operatorId) {
         String reason = StringUtils.isBlank(bo.getReason()) ? null : bo.getReason().trim();
@@ -218,7 +218,7 @@ public class EmbedVerifyService {
         if (VerifyTransitions.INVALID.equals(target)) {
             List<String> lab = EmbedFillRules.labKeysIn(fill.keys());
             if (!lab.isEmpty()) {
-                throw new ServiceException("判为无效只保存原因，以及样本类型、类器官来源类型的更正；"
+                throw new ServiceException("判为无效只保存原因，以及样本类型、类器官来源类型、种属的更正；"
                     + EmbedFillRules.labelsOf(lab) + "是核验有效后才补填的，这次不会保存——"
                     + "请撤销这些改动（关掉抽屉重新打开即可），或改为「判为有效并保存」", 400);
             }

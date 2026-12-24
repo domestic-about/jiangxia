@@ -71,9 +71,9 @@ class EmbedVerifyFillContractTest {
     private static final long SAMPLE_PENDING = 9000001002L;
     private static final long OPERATOR = 9000000100L;
 
-    /** 抽屉「判为有效并保存」发出去的那种整份补填段（15 项） */
+    /** 抽屉「判为有效并保存」发出去的那种补填段 */
     private static final String FULL_FILL = "{"
-        + "\"sampleType\":\"组织（核验更正）\",\"organoidSourceType\":\"肝类器官\","
+        + "\"sampleType\":\"组织（核验更正）\",\"organoidSourceType\":\"肝类器官\",\"species\":\" 鸡 \","
         + "\"tissueReceiveTime\":\"2026-09-17\",\"tissueProcessTime\":\"2026-09-17\",\"agaroseEmbedTime\":\"2026-09-18\","
         + "\"embedBy\":\" 核验员乙 \",\"dehydrateTime\":\"2026-09-19\",\"agaroseSendTime\":\"2026-09-19\","
         + "\"paraffinEmbedTime\":\"2026-09-20\",\"sectionTime\":\"2026-09-21\","
@@ -91,7 +91,7 @@ class EmbedVerifyFillContractTest {
     // ── 判为有效并保存 ─────────────────────────────────────────────────────────
 
     @Test
-    @DisplayName("① ★ 判为有效并保存：核验结论 + 15 项补填段在同一条 UPDATE；marker 同一事务整组替换")
+    @DisplayName("① ★ 判为有效并保存：核验结论 + 补填段在同一条 UPDATE；marker 同一事务整组替换")
     void validWithFillWritesVerdictAndFillInOneUpdate() throws Exception {
         Fake fake = new Fake(SAMPLE_VALID);
         fake.service().verifyAs(PENDING_EXT, validBo("T-E06-1"), fill(FULL_FILL), true, OPERATOR);
@@ -113,6 +113,7 @@ class EmbedVerifyFillContractTest {
         assertEquals(LocalDate.of(2026, 9, 20), set.get("paraffin_embed_time"));
         assertEquals(LocalDate.of(2026, 9, 21), set.get("section_time"));
         assertEquals("核验员乙", set.get("embed_by"), "去首尾空白（与普通保存同一份写法）");
+        assertEquals("鸡", set.get("species"));
         assertEquals("HE,IHC", set.get("stain_types"), "染色按固定顺序落库（与普通保存同一份规则）");
         assertTrue(set.containsKey("stain_other") && set.get("stain_other") == null, "没选「其他」→ 其他名称置空");
         assertEquals("核验员乙", set.get("operator_name"));
@@ -131,7 +132,7 @@ class EmbedVerifyFillContractTest {
         Map<String, Object> set = setValues(fake.updates.get(0));
         assertEquals(LocalDate.of(2026, 9, 21), set.get("section_time"));
         assertTrue(set.containsKey("embed_by") && set.get("embed_by") == null, "带了 null = 清空");
-        for (String untouched : List.of("sample_type", "organoid_source_type", "dehydrate_time", "stain_types",
+        for (String untouched : List.of("sample_type", "organoid_source_type", "species", "dehydrate_time", "stain_types",
             "stain_other", "operator_name", "remark", "tissue_receive_time")) {
             assertFalse(set.containsKey(untouched), "没带的键不许写：" + untouched + " ∈ " + set.keySet());
         }
@@ -223,21 +224,40 @@ class EmbedVerifyFillContractTest {
     // ── 判为无效 ─────────────────────────────────────────────────────────────
 
     @Test
-    @DisplayName("⑦ 判为无效：样本类型、类器官来源类型的更正随原因同一条 UPDATE 落库；编号不落")
+    @DisplayName("⑦ 判为无效：样本类型、类器官来源类型、种属的更正随原因同一条 UPDATE 落库；编号不落")
     void invalidSavesSubmitKeysWithReason() throws Exception {
         Fake fake = new Fake(SAMPLE_PENDING);
         EmbedVerifyBo bo = invalidBo("所挂样本信息不符，请核对后重提");
         bo.setParaffinBlockNo("T-should-not-land");
         fake.service().verifyAs(PENDING_EXT, bo,
-            fill("{\"sampleType\":\"组织（核验更正）\",\"organoidSourceType\":null}"), true, OPERATOR);
+            fill("{\"sampleType\":\"组织（核验更正）\",\"organoidSourceType\":null,\"species\":\" 鸡 \"}"), true, OPERATOR);
         assertEquals(1, fake.updates.size());
         Map<String, Object> set = setValues(fake.updates.get(0));
         assertEquals("invalid", set.get("verify_status"));
         assertEquals("所挂样本信息不符，请核对后重提", set.get("invalid_reason"));
         assertEquals("组织（核验更正）", set.get("sample_type"));
         assertTrue(set.containsKey("organoid_source_type") && set.get("organoid_source_type") == null);
+        assertEquals("鸡", set.get("species"));
         assertFalse(set.containsKey("paraffin_block_no"), "判无效不写石蜡块编号");
         assertEquals(0, fake.markerDeletes);
+    }
+
+    @Test
+    void bothVerdictsCanClearSpeciesAndRejectOversizeWithoutWrites() throws Exception {
+        for (EmbedVerifyBo bo : List.of(validBo("T-E06-1"), invalidBo("信息不符"))) {
+            for (String empty : List.of("null", "\"  \"")) {
+                Fake fake = new Fake(SAMPLE_VALID);
+                fake.service().verifyAs(PENDING_EXT, bo, fill("{\"species\":" + empty + "}"), true, OPERATOR);
+                Map<String, Object> set = setValues(fake.updates.get(0));
+                assertTrue(set.containsKey("species") && set.get("species") == null);
+            }
+            Fake fake = new Fake(SAMPLE_VALID);
+            ServiceException e = assertThrows(ServiceException.class, () -> fake.service().verifyAs(
+                PENDING_EXT, bo, fill("{\"species\":\"" + "🐁".repeat(51) + "\"}"), true, OPERATOR));
+            assertEquals(400, e.getCode());
+            assertTrue(e.getMessage().contains("种属不能超过 50 字"));
+            fake.assertNoWrites();
+        }
     }
 
     @Test
@@ -282,11 +302,12 @@ class EmbedVerifyFillContractTest {
     }
 
     @Test
-    @DisplayName("⑪ 形状：补填段 17 项 = EmbedFillBo 的字段 = 外部两项 + 实验室 15 项（包埋人、操作人各带一个账号 id）；EmbedSubmitBo = 补填段 + id / 所挂样本 / 石蜡块编号")
+    @DisplayName("⑪ 形状：补填段 19 项 = EmbedFillBo 的字段 = 送检段 3 项 + 实验室 16 项（包埋人、操作人各带一个账号 id）；EmbedSubmitBo = 补填段 + id / 所挂样本 / 石蜡块编号")
     void fillShapeIsPinned() {
         Set<String> fillFields = fields(EmbedFillBo.class);
         assertEquals(new LinkedHashSet<>(EmbedFillRules.ALL_KEYS), fillFields);
-        assertEquals(18, EmbedFillRules.ALL_KEYS.size());
+        assertEquals(19, EmbedFillRules.ALL_KEYS.size());
+        assertEquals(List.of("sampleType", "organoidSourceType", "species"), EmbedFillRules.SUBMIT_KEYS);
         assertTrue(EmbedFillRules.SUBMIT_KEYS.stream().noneMatch(EmbedFillRules.LAB_KEYS::contains), "两组不重叠");
         Set<String> submit = new LinkedHashSet<>();
         for (Class<?> k = EmbedSubmitBo.class; k != null && k != Object.class; k = k.getSuperclass()) {

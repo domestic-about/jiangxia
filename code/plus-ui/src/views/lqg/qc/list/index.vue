@@ -8,7 +8,7 @@
         </div>
       </template>
 
-      <!-- 筛选：关键字 / 组织类别 / 填写进度 / 收样日期区间 -->
+      <!-- 筛选：关键字 / 组织类别 / 种属 / 填写进度 / 收样日期区间 -->
       <el-form :model="queryParams" label-width="86px" class="lqg-qclist__filter" @submit.prevent>
         <el-row :gutter="12">
           <el-col :xs="24" :sm="12" :md="8" :lg="6">
@@ -19,6 +19,7 @@
                 clearable
                 class="lqg-qclist__control"
                 @keyup.enter="handleQuery"
+                @clear="handleQuery"
               />
             </el-form-item>
           </el-col>
@@ -63,7 +64,18 @@
       </el-form>
 
       <el-table v-loading="loading" :data="rows" border @row-dblclick="openQc">
-        <template #empty><TableEmpty :error="loadError" :text="t('lqg.qc.list.empty')" @retry="getList" /></template>
+        <template #empty>
+          <div v-if="!loading && !loadError && !lastQueryFiltered && total === 0" class="lqg-qclist__empty-guide">
+            <strong>{{ t('lqg.qc.list.emptyGuide.title') }}</strong>
+            <p>{{ t('lqg.qc.list.emptyGuide.hint') }}</p>
+            <div class="lqg-qclist__empty-actions">
+              <el-button v-for="page in samplePages" :key="page.path" type="primary" plain @click="router.push(page.path)">
+                {{ t(page.titleKey) }}
+              </el-button>
+            </div>
+          </div>
+          <TableEmpty v-else :error="loadError" :text="t('lqg.qc.list.empty')" @retry="getList" />
+        </template>
         <el-table-column align="center" :label="t('lqg.qc.list.col.internalNo')" prop="internalNo" min-width="110" :show-overflow-tooltip="true">
           <template #default="scope">
             <el-link type="primary" underline="never" class="lqg-qclist__mono" @click="openQc(scope.row)">
@@ -128,6 +140,7 @@ import { useI18n } from 'vue-i18n';
 import TableEmpty from '@/components/lqg/TableEmpty/index.vue';
 import SpeciesSelect from '@/components/lqg/SpeciesSelect/index.vue';
 import { speciesText } from '@/components/lqg/SpeciesSelect/species';
+import { SAMPLE_KINDS, samplePageOf } from '@/views/lqg/sample/pages';
 
 // 「质控文档」板块（CR-20260930-11，飞书「网页工作台」第 17 行，甲方 2026-09-30 确认）：
 // 三份质控表单独成一个板块 —— 一行一个已核验有效的样本，三列是三份表各自的状态，
@@ -136,6 +149,7 @@ import { speciesText } from '@/components/lqg/SpeciesSelect/species';
 
 const { t } = useI18n();
 const router = useRouter();
+const samplePages = SAMPLE_KINDS.map(samplePageOf);
 
 const PROGRESSES = ['none', 'doing', 'done'] as const;
 const DOC_COLUMNS = [
@@ -156,6 +170,10 @@ const queryParams = reactive<QcDocListQuery>({
   species: null,
   progress: undefined
 });
+const hasFilters = computed(() =>
+  Boolean(queryParams.keyword?.trim() || queryParams.typeName?.trim() || queryParams.species || queryParams.progress || receiveRange.value)
+);
+const lastQueryFiltered = ref(false);
 
 const statusTagType = (status: QcDocStatus) => (status === 'published' ? 'success' : status === 'draft' ? 'warning' : 'info');
 
@@ -165,6 +183,7 @@ const loadError = ref(false);
 const getList = async () => {
   loading.value = true;
   loadError.value = false;
+  lastQueryFiltered.value = hasFilters.value;
   try {
     const [receiveBegin, receiveEnd] = receiveRange.value ?? [];
     const res: any = await listQcDocs({ ...queryParams, receiveBegin, receiveEnd });
@@ -236,6 +255,27 @@ onActivated(() => {
   }
   .lqg-qclist__control {
     width: 100%;
+  }
+  .lqg-qclist__empty-guide {
+    max-width: 42rem;
+    margin: 0 auto;
+    padding: 20px 12px;
+    line-height: 1.6;
+    white-space: normal;
+
+    p {
+      margin: 6px 0 12px;
+    }
+  }
+  .lqg-qclist__empty-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+
+    .el-button {
+      margin: 0;
+    }
   }
   .lqg-qclist__mono {
     font-family: var(--lqg-font-mono);

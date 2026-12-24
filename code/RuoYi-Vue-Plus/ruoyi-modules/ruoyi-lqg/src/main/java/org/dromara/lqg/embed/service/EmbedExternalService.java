@@ -61,13 +61,14 @@ public class EmbedExternalService {
      * @param sampleId           所挂样本 id（必须是本人送检、且没被判无效的样本）
      * @param sampleType         样本类型（自由文本）
      * @param organoidSourceType 类器官来源类型（自由文本）
+     * @param species            手填种属，空值沿用关联样本
      * @return 新建记录 id
      */
     @Transactional(rollbackFor = Exception.class)
-    public Long submit(Long userId, Long sampleId, String sampleType, String organoidSourceType) {
+    public Long submit(Long userId, Long sampleId, String sampleType, String organoidSourceType, String species) {
         requireLogin(userId);
         SubmitSegmentRules.throwIfAny(
-            SubmitSegmentRules.externalEmbedViolations(sampleId, true, sampleType, organoidSourceType));
+            SubmitSegmentRules.externalEmbedViolations(sampleId, true, sampleType, organoidSourceType, species));
         // 能挂哪个样本只在范围解析器里判：不可见 / 不存在 → 同一个 404；可见但不是本人的 / 已无效 → 400
         extScopeService.assertUsableForEmbed(userId, sampleId);
         return DataPermissionHelper.ignore(() -> {
@@ -77,20 +78,13 @@ public class EmbedExternalService {
             entity.setSubmitterId(userId);
             entity.setVerifyStatus(VerifyTransitions.PENDING);
             entity.setSampleType(trimToNull(sampleType));
+            entity.setSpecies(trimToNull(species));
             entity.setOrganoidSourceType(trimToNull(organoidSourceType));
             embedMapper.insert(entity);
             log.info("外部提交石蜡包埋送样：id={} sampleId={} submitter={}",
                 entity.getId(), sampleId, userId);
             return entity.getId();
         });
-    }
-
-    /**
-     * 外部修改后重提（{@code PUT /mp/ext/embed/{id}}）—— 不改所挂样本。
-     */
-    @Transactional(rollbackFor = Exception.class)
-    public void resubmit(Long userId, Long embedId, String sampleType, String organoidSourceType) {
-        resubmit(userId, embedId, null, sampleType, organoidSourceType);
     }
 
     /**
@@ -101,7 +95,7 @@ public class EmbedExternalService {
      * @param sampleId 新的样本 id；{@code null} 或与现值相同 = 不动
      */
     @Transactional(rollbackFor = Exception.class)
-    public void resubmit(Long userId, Long embedId, Long sampleId, String sampleType, String organoidSourceType) {
+    public void resubmit(Long userId, Long embedId, Long sampleId, String sampleType, String organoidSourceType, String species) {
         requireLogin(userId);
         // ① 可见性：记录 → 所挂样本 → 可见集合（FIX V17：与读接口同一个判据、同一句 404）
         extScopeService.assertEmbedVisible(userId, embedId);
@@ -128,13 +122,14 @@ public class EmbedExternalService {
             }
             // ④ 字段（FIX V03）
             SubmitSegmentRules.throwIfAny(
-                SubmitSegmentRules.externalEmbedViolations(sampleId, false, sampleType, organoidSourceType));
+                SubmitSegmentRules.externalEmbedViolations(sampleId, false, sampleType, organoidSourceType, species));
             LambdaUpdateWrapper<Embed> patch = new LambdaUpdateWrapper<Embed>()
                 .eq(Embed::getId, embedId)
                 // 显式补 update_by / update_time（wrapper 不自动填 update_by）
                 .set(Embed::getUpdateBy, userId)
                 .set(Embed::getUpdateTime, new Date())
                 .set(Embed::getSampleType, trimToNull(sampleType))
+                .set(Embed::getSpecies, trimToNull(species))
                 .set(Embed::getOrganoidSourceType, trimToNull(organoidSourceType));
             // ⑤ 换挂样本：新样本同样只经范围解析器判（不可见 / 不存在 → 同一个 404）
             if (sampleId != null && !sampleId.equals(embed.getSampleId())) {

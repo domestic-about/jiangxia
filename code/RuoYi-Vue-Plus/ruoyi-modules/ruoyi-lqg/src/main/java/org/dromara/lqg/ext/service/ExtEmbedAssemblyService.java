@@ -154,6 +154,9 @@ public class ExtEmbedAssemblyService {
         vo.setSubmitNo(src.getSubmitNo());
         vo.setParaffinBlockNo(src.getParaffinBlockNo());
         vo.setSampleType(src.getSampleType());
+        vo.setSpecies(src.getSpecies());
+        vo.setRecordedSpecies(src.getRecordedSpecies());
+        vo.setSampleSpecies(src.getSampleSpecies());
         vo.setOrganoidSourceType(src.getOrganoidSourceType());
         vo.setTissueReceiveTime(src.getTissueReceiveTime());
         vo.setTissueProcessTime(src.getTissueProcessTime());

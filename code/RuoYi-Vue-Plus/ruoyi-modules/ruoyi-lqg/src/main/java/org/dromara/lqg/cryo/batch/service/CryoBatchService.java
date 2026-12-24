@@ -37,7 +37,7 @@ import java.util.List;
  * <p>★ <b>新建</b>（{@code POST /lqg/cryo/batch}，FLOW:F-CRYO-01.step1）：
  * <ul>
  *   <li>关联样本只接受已核验有效的主档，也可录入独立的手填样本编号；</li>
- *   <li>{@code passage} 必须匹配 {@code ^P\d{1,3}$}（accept 2 第 1 段：{@code "3"} 要被拒）；</li>
+ *   <li>{@code passage} 选填，有值时归一化后须匹配 {@code ^P\d{1,3}$}（accept 2 第 1 段：{@code "3"} 要被拒）；</li>
  *   <li>{@code initQty} 必须为正整数（accept 2 第 2 段：{@code 0} 要被拒）；</li>
  *   <li>{@code inMinus80='N'}（直接进液氮）时 {@code ln2Location} 必填
  *       （accept 2 第 3 段：东西进了液氮罐却没人知道在哪 → 拒）；</li>

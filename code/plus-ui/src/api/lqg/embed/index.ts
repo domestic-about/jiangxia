@@ -44,8 +44,12 @@ export interface EmbedVO {
   /** ★ 所挂样本的核验状态 —— 核验抽屉据此置灰「判为有效」 */
   sampleVerifyStatus?: string | null;
   sourceUnitName?: string | null;
-  /** ★ 所挂样本的种属（读时带出，本表不存；CR-20261009-18） */
+  /** 实际展示种属：手填优先，未填时沿用关联样本 */
   species?: string | null;
+  /** 包埋记录手填的种属 */
+  recordedSpecies?: string | null;
+  /** 关联样本的种属 */
+  sampleSpecies?: string | null;
   /** 所挂样本的类别 tissue / organoid（读时带出）——「样本编号」点回样本时决定回哪一页 */
   sampleKind?: string | null;
   /** 外部送样在核验前为空 */
@@ -97,7 +101,7 @@ export interface EmbedQuery {
   paraffinBlockNo?: string | null;
   /** 内部编号（所挂样本的，等值） */
   internalNo?: string | null;
-  /** 种属（所挂样本的，等值；__none__ = 样本还没填，CR-20261009-18） */
+  /** 实际展示种属（等值；__none__ = 未填） */
   species?: string | null;
   /** 所挂样本 id（从样本总表带 sampleId 跳入时用） */
   sampleId?: string | number | null;
@@ -118,12 +122,14 @@ export interface EmbedQuery {
 }
 
 /**
- * 补填段（FIX V02b / issue #147）：与后端 `EmbedFillBo` 逐键一致 —— 身份与石蜡块编号以外、抽屉里能填的 15 项。
+ * 补填段（FIX V02b / issue #147）：与后端 `EmbedFillBo` 逐键一致，包含抽屉里的送检项与实验室补填项。
  *
  * ★ 普通保存（`PUT /lqg/embed`，EmbedForm 继承它）与核验抽屉一并保存的 `fill`（`PUT /lqg/embed/{id}/verify`）
  *   是同一个形状、后端同一份规则（EmbedFillWriter）；补丁语义：没带的键不动、带了空值清空、markers 带了就整组替换。
  */
 export interface EmbedFillForm {
+  /** 手填种属，null 时沿用关联样本 */
+  species?: string | null;
   receiptKind?: string | null;
   sampleType?: string | null;
   organoidSourceType?: string | null;
@@ -165,7 +171,7 @@ export interface EmbedVerifyForm {
   reason?: string | null;
   /**
    * 核验抽屉里的补填段（可选；与核验结论同一事务保存，FIX V02b）。不带 = 补填段一个字都不动。
-   * 判为有效：15 项都收；判为无效：只收 sampleType / organoidSourceType（其余是核验有效后才补填的，后端带了 400）。
+   * 判为有效：接收完整补填段；判为无效：只接收 species / sampleType / organoidSourceType。
    */
   fill?: EmbedFillForm | null;
 }

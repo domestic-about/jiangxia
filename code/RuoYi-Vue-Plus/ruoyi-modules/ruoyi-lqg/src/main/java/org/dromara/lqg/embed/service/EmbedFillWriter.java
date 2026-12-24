@@ -20,7 +20,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 
 /**
- * 石蜡包埋<b>补填段</b>（{@link EmbedFillBo} 那 15 项）唯一的校验与落库列口径（FIX V02b / issue #147）。
+ * 石蜡包埋<b>补填段</b>（{@link EmbedFillBo}）唯一的校验与落库列口径（FIX V02b / issue #147）。
  *
  * <p>★ 为什么单独一个类：补填段有三条写路径 —— 内部新增、内部修改（{@code PUT /lqg/embed}、{@code PUT /mp/int/embed}）、
  * 工作台核验抽屉「判为有效并保存」时一并保存的 {@code fill}。以前核验那条路径根本不收补填段（抽屉里填的工序、染色、marker
@@ -109,6 +109,7 @@ public class EmbedFillWriter {
         }
         // 其余标量：没传 = 不动；传了空值 = 清空（FIX V33：以前 null = 不动，日期清不掉）
         patch.set(prepared.has("sampleType"), Embed::getSampleType, trimToNull(bo.getSampleType()))
+            .set(prepared.has("species"), Embed::getSpecies, trimToNull(bo.getSpecies()))
             .set(prepared.has("receiptKind"), Embed::getReceiptKind, EmbedFillRules.normalizeReceiptKind(bo.getReceiptKind()))
             .set(prepared.has("organoidSourceType"), Embed::getOrganoidSourceType, trimToNull(bo.getOrganoidSourceType()))
             .set(prepared.has("tissueReceiveTime"), Embed::getTissueReceiveTime, bo.getTissueReceiveTime())

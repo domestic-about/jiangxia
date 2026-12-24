@@ -94,7 +94,7 @@ public class CryoExportVo implements Serializable {
      * ★ 追加列 1：代数（模板 9 列之后）。
      */
     @ExcelProperty(value = "代数", index = 9)
-    @Schema(description = "代数，形如 P2（追加列，在模板 9 列之后）")
+    @Schema(description = "代数，有值时形如 P2，未填留空（追加列，在模板 9 列之后）")
     private String passage;
 
     /**

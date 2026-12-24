@@ -145,6 +145,8 @@ export default {
     switchToLinked: '切换为选择样本',
     sampleRequired: '请选择所挂样本',
     sampleLocked: '所挂样本已确定，不能更换',
+    speciesPlaceholder: '请填写种属（选填）',
+    speciesDefault: '默认沿用关联样本：{species}',
     sampleInternalNo: '内部编号',
     sampleSubmitNo: '送检单号',
     sampleTissueReceive: '收样日期',

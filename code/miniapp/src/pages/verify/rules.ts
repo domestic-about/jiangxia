@@ -1,5 +1,6 @@
 import type { EmbedFormValue } from '@/api/embed'
 import { stainProblem } from '@/pages/embed/stain'
+import { SPECIES_MAX } from '@/utils/species'
 import { personIdOf } from '@/utils/staff'
 
 // 小程序核验页的表单规则（纯函数）：哪些字段、哪些必填、提交体怎么拼。
@@ -8,7 +9,7 @@ import { personIdOf } from '@/utils/staff'
 //   样本 `PUT /lqg/sample/{id}/verify` → `SampleVerifyService`（判有效：收样日期 + 内部编号必填、内部编号全库唯一；
 //     判无效：原因必填 ≤ 200 字）+ `SubmitSegmentRules`（送检段：来源单位、组织类型 / 类器官类型必填）；
 //   石蜡包埋 `PUT /lqg/embed/{id}/verify` → `EmbedVerifyService`（判有效：石蜡块编号必填且全库唯一、所挂样本已核验有效；
-//     判无效：原因必填；`fill` 判无效只收样本类型、类器官来源类型）。
+//     判无效：原因必填；`fill` 判无效只收送检字段）。
 // 与工作台两个核验抽屉（`SampleDrawer.vue` / `EmbedDrawer.vue` + `verifyFill.ts`）逐项对齐；
 // 期望值在 `doc/verify/fixtures/verify-form-cases.json`，`rules.fixture.spec.ts` 逐例断。
 //
@@ -339,8 +340,8 @@ export function sampleProblem(kind: SampleKind, action: VerifyAction, now: Verif
 
 // ── 石蜡包埋送样 ────────────────────────────────────────────────────────────
 
-/** 合作单位送样时填的两项：判有效、判无效都能一起改（与后端 `EmbedFillRules`、工作台 `verifyFill.ts` 一致） */
-export const EMBED_SUBMIT_KEYS = ['sampleType', 'organoidSourceType'] as const
+/** 合作单位填写的送检字段，判有效和判无效都可以保存 */
+export const EMBED_SUBMIT_KEYS = ['sampleType', 'organoidSourceType', 'species'] as const
 
 /**
  * 实验室补填的 15 项：只随「判为有效并保存」一起保存（判无效后端不收，带了回 400）。
@@ -372,6 +373,7 @@ export const EMBED_LABEL: Record<EmbedFillKey, string> = {
   receiptKind: '收样类别',
   sampleType: '样本类型',
   organoidSourceType: '类器官来源类型',
+  species: '种属',
   tissueReceiveTime: '组织/类器官收样时间',
   tissueProcessTime: '组织/类器官处理时间',
   agaroseEmbedTime: '琼脂糖包埋样本时间',
@@ -405,7 +407,7 @@ function fillValue(form: EmbedFormValue, key: EmbedFillKey): unknown {
   return text || null
 }
 
-/** 补填段里改过的键（顺序 = 两项 + 15 项的顺序） */
+/** 补填段里改过的键，按送检字段与实验室字段的顺序 */
 export function embedChanges(before: EmbedFormValue, now: EmbedFormValue): EmbedFillKey[] {
   return EMBED_ALL_KEYS.filter(key => JSON.stringify(fillValue(before, key)) !== JSON.stringify(fillValue(now, key)))
 }
@@ -424,8 +426,8 @@ export function embedDroppedOnInvalid(before: EmbedFormValue, now: EmbedFormValu
 
 /**
  * 核验请求体（`PUT /lqg/embed/{id}/verify`）。`fill` 是补丁：只带改过的键；一项没改就不带。
- * - 判有效：石蜡块编号 + 改过的补填项（17 项里任意）；
- * - 判无效：原因 + 改过的「样本类型 / 类器官来源类型」（实验室补填项判无效不收）。
+ * - 判有效：石蜡块编号 + 改过的送检字段和实验室补填项。
+ * - 判无效：原因 + 改过的送检字段。
  */
 export function embedVerifyBody(
   action: VerifyAction,
@@ -457,6 +459,9 @@ export function embedVerifyBody(
  * @param sampleValid 所挂样本是不是已核验有效（不是 → 判有效直接挡住，后端同样会拒）
  */
 export function embedProblem(action: VerifyAction, now: EmbedFormValue, sampleValid: boolean, reason = ''): string {
+  if (Array.from(now.species.trim()).length > SPECIES_MAX) {
+    return `种属不能超过 ${SPECIES_MAX} 字`
+  }
   if (action === 'valid') {
     if (!sampleValid) {
       return '所挂样本还没核验有效，先核验样本'

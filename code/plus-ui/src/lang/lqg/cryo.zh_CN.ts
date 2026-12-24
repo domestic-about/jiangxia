@@ -167,7 +167,7 @@ export default {
     cryoNamePlaceholder: '手填，如 T-hli01-GZ-N-P2-EM2-2e5',
     cryoNameRequired: '冻存样品名称必填',
     passage: '代数',
-    passagePlaceholder: '如 P2',
+    passagePlaceholder: '如 P2（选填）',
     passageRequired: '请填代数，如 P2',
     passageFormat: '代数格式应为 P 加数字，如 P2',
     freezeTime: '冻存时间',

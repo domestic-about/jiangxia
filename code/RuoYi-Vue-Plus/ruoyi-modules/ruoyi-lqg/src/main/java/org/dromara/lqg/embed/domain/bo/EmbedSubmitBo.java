@@ -23,7 +23,7 @@ import java.io.Serial;
  * {@code markers} 是唯一例外：<b>传了（哪怕传空数组）就整组替换</b>（ticket §2），
  * 没传（{@code null}）则不动。
  *
- * <p>FIX V02b（issue #147）：除身份与石蜡块编号外的 15 项整体上移到 {@link EmbedFillBo}
+ * <p>FIX V02b（issue #147）：补填字段（含种属）统一定义在 {@link EmbedFillBo}
  * （工作台核验抽屉一并保存的 {@code fill} 也用它），本类只多 {@code id / sampleId / manualSampleNo / paraffinBlockNo} ——
  * 普通保存与核验时补填是同一个形状、同一份校验、同一组落库列（{@code EmbedFillWriter}）。
  *

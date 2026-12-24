@@ -14,20 +14,12 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 石蜡包埋列表 / 导出按<b>所挂样本的种属</b>筛（CR-20261009-18，{@code SampleSpeciesFilter}）。
- *
- * <p>钉三件事（拿 {@link EmbedQueryService#buildWrapper} 真生成的 SQL 断）：
- * <ol>
- *   <li>是子查询 {@code sample_id IN (SELECT id FROM t_lqg_sample WHERE del_flag = '0' AND species = ?)}，
- *       值走绑定参数，SQL 文本里没有「人」这个字（不拼字符串）；</li>
- *   <li>{@code __none__} = 样本还没填种属（{@code species IS NULL}），没有参数；</li>
- *   <li>不带 / 空白 = 不筛（SQL 里没有 {@code species}）。</li>
- * </ol>
- *
- * @author CR-20261009-18
- */
+/** 石蜡包埋列表与导出共用实际种属筛选。 */
 class EmbedSpeciesFilterContractTest {
+
+    private static final String EFFECTIVE_SPECIES = "COALESCE(NULLIF(BTRIM(t_lqg_embed.species), ''), "
+        + "(SELECT NULLIF(BTRIM(s.species), '') FROM t_lqg_sample s "
+        + "WHERE s.id = t_lqg_embed.sample_id AND s.del_flag = '0'))";
 
     @BeforeAll
     static void initLambdaCache() {
@@ -47,17 +39,17 @@ class EmbedSpeciesFilterContractTest {
         q.setSpecies(" 人 ");
         LambdaQueryWrapper<Embed> wrapper = EmbedQueryService.buildWrapper(q, null, null);
         String sql = wrapper.getTargetSql();
-        assertTrue(sql.contains("sample_id IN (SELECT id FROM t_lqg_sample WHERE del_flag = '0' AND species = ?)"), sql);
+        assertTrue(sql.contains(EFFECTIVE_SPECIES + " = ?"), sql);
         assertFalse(sql.contains("人"), "值不许拼进 SQL：" + sql);
         assertTrue(wrapper.getParamNameValuePairs().containsValue("人"),
             "参数是去了首尾空白的种属：" + wrapper.getParamNameValuePairs());
     }
 
     @Test
-    @DisplayName("② __none__ = 样本还没填种属（老记录）：species IS NULL")
+    @DisplayName("② __none__ 查手填和关联样本均无种属的记录")
     void noneMeansSpeciesIsNull() {
         String sql = sqlOf(SampleQueryBo.SPECIES_NONE);
-        assertTrue(sql.contains("sample_id IN (SELECT id FROM t_lqg_sample WHERE del_flag = '0' AND species IS NULL)"), sql);
+        assertTrue(sql.contains(EFFECTIVE_SPECIES + " IS NULL"), sql);
     }
 
     @Test

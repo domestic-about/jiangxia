@@ -87,6 +87,16 @@ class EmbedShapeContractTest {
     }
 
     @Test
+    void speciesHasOneWritableFieldAndThreeReadFields() {
+        assertEquals(String.class, fieldType(Embed.class, "species"));
+        assertEquals(String.class, fieldType(EmbedFillBo.class, "species"));
+        assertTrue(allFieldNames(EmbedSubmitBo.class).contains("species"));
+        for (String key : List.of("species", "recordedSpecies", "sampleSpecies")) {
+            assertEquals(String.class, fieldType(EmbedVo.class, key));
+        }
+    }
+
+    @Test
     @DisplayName("② 七个工序时间一个不少（可空、保存不要求填完）")
     void sevenProcessTimes() {
         Set<String> submit = allFieldNames(EmbedSubmitBo.class);

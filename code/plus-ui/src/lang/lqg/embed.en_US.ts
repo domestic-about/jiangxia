@@ -130,6 +130,8 @@ export default {
     switchToLinked: 'Choose a sample instead',
     sampleRequired: 'Please pick the linked sample',
     sampleLocked: 'The linked sample is fixed',
+    speciesPlaceholder: 'Enter species (optional)',
+    speciesDefault: 'Default from linked sample: {species}',
     sampleInternalNo: 'Internal no.',
     sampleSubmitNo: 'Submission no.',
     sampleTissueReceive: 'Receive date',

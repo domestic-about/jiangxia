@@ -74,6 +74,36 @@ class EmbedQueryContractTest {
         assertNull(result.getReceiptKind());
     }
 
+    @Test
+    void assemblesEffectiveSpeciesFromRecordThenSample() throws Exception {
+        var service = new EmbedQueryService(null, null, null,
+            new org.dromara.lqg.sample.service.SampleNameResolver(null));
+        var method = EmbedQueryService.class.getDeclaredMethod("toVo", Embed.class,
+            org.dromara.lqg.sample.domain.Sample.class, java.util.List.class, Long.class);
+        method.setAccessible(true);
+        var sample = new org.dromara.lqg.sample.domain.Sample();
+        sample.setSpecies(" 人 ");
+        var row = new Embed();
+        row.setSpecies(" 鸡 ");
+        var edited = (org.dromara.lqg.embed.domain.vo.EmbedVo)
+            method.invoke(service, row, sample, java.util.List.of(), null);
+        assertEquals("鸡", edited.getSpecies());
+        assertEquals("鸡", edited.getRecordedSpecies());
+        assertEquals("人", edited.getSampleSpecies());
+
+        for (String cleared : new String[]{null, "  "}) {
+            row.setSpecies(cleared);
+            var inherited = (org.dromara.lqg.embed.domain.vo.EmbedVo)
+                method.invoke(service, row, sample, java.util.List.of(), null);
+            assertEquals("人", inherited.getSpecies());
+            assertNull(inherited.getRecordedSpecies());
+        }
+        var unlinked = (org.dromara.lqg.embed.domain.vo.EmbedVo)
+            method.invoke(service, row, null, java.util.List.of(), null);
+        assertNull(unlinked.getSpecies());
+        assertNull(unlinked.getSampleSpecies());
+    }
+
     private static EmbedQueryBo query() {
         return new EmbedQueryBo();
     }

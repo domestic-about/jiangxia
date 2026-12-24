@@ -30,8 +30,8 @@ import org.springframework.web.bind.annotation.RestController;
  * 只能抓「多出来的键」，抓不到「少了某个键」；而且只在真起了后端、真有数据时才跑得动。
  * 本类用反射扫<b>声明</b>的实例字段，两边都抓：
  * <ul>
- *   <li>{@code ExtEmbedVo} 的字段集合必须<b>恰好等于</b>那 24 键（多一个 / 少一个都红）；</li>
- *   <li>{@code ExtEmbedSubmitBo} 只有 {@code sampleId / sampleType / organoidSourceType}
+ *   <li>{@code ExtEmbedVo} 的字段集合必须<b>恰好等于</b>当前白名单（多一个 / 少一个都红）；</li>
+ *   <li>{@code ExtEmbedSubmitBo} 只有 {@code sampleId / sampleType / organoidSourceType / species}
  *       —— 夹带石蜡块编号 / 状态 / 包埋人 / 染色「落库」的头号形态就是它<br>
  *       （复用内部 {@code EmbedSubmitBo}）；</li>
  *   <li>{@code ExtEmbedQueryBo} 只多出 {@code onlyMine / verifyStatus} 两个筛选；</li>
@@ -46,10 +46,11 @@ import org.springframework.web.bind.annotation.RestController;
 class ExtEmbedShapeContractTest {
 
     /**
-     * {@code ExtEmbedVo} 的 24 键白名单 —— 与 ticket accept 段 1 的数组<b>逐字对应</b>。
+     * {@code ExtEmbedVo} 的字段白名单 —— 与 ticket accept 段 1 的数组<b>逐字对应</b>。
      */
     private static final Set<String> EXT_EMBED_VO_KEYS = Set.of(
         "id", "sampleId", "submitNo", "paraffinBlockNo", "sampleType", "organoidSourceType",
+        "species", "recordedSpecies", "sampleSpecies",
         "tissueReceiveTime", "tissueProcessTime", "agaroseEmbedTime", "dehydrateTime", "agaroseSendTime",
         "paraffinEmbedTime", "sectionTime", "sectioned", "stainTypes", "stainOther", "markers",
         "verifyStatus", "invalidReason", "submitterName", "mine", "editable", "embedBy", "operatorName");
@@ -73,7 +74,7 @@ class ExtEmbedShapeContractTest {
     @Test
     void extEmbedVoKeysAreExactlyTheWhitelist() {
         assertEquals(EXT_EMBED_VO_KEYS, instanceFields(ExtEmbedVo.class),
-            "ExtEmbedVo 的字段集合必须恰是 accept 段 1 那 24 键：多了就是对外多给数据，少了前端就没得渲染");
+            "ExtEmbedVo 的字段集合必须恰是 accept 段 1 当前白名单：多了就是对外多给数据，少了前端就没得渲染");
     }
 
     @Test
@@ -104,10 +105,10 @@ class ExtEmbedShapeContractTest {
     }
 
     @Test
-    void submitBoOnlyCarriesTheThreeExternalFields() {
-        assertEquals(Set.of("sampleId", "sampleType", "organoidSourceType"),
+    void submitBoOnlyCarriesTheExternalFields() {
+        assertEquals(Set.of("sampleId", "sampleType", "organoidSourceType", "species"),
             instanceFields(ExtEmbedSubmitBo.class),
-            "外部送样入参只有这三个键 —— 多一个键（石蜡块编号 / 状态 / 包埋人 / 染色）就是一条夹带通道");
+            "外部送样入参只有这四个键 —— 多一个键（石蜡块编号 / 状态 / 包埋人 / 染色）就是一条夹带通道");
     }
 
     @Test

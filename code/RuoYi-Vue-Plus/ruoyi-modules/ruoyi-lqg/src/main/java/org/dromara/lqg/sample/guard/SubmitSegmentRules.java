@@ -63,7 +63,7 @@ public final class SubmitSegmentRules {
     public static final int MAX_AGE = 20;
     /** 住院号（加密列）明文字数上限 —— 与工作台输入框的 maxlength 一致 */
     public static final int MAX_HOSPITAL_NO = 50;
-    /** {@code t_lqg_sample.species} VARCHAR(50)（CR-20261009-18） */
+    /** 种属 VARCHAR(50) */
     public static final int MAX_SPECIES = 50;
     /** {@code tissue_type} / {@code organoid_type} VARCHAR(100) */
     public static final int MAX_TYPE = 100;
@@ -166,28 +166,18 @@ public final class SubmitSegmentRules {
      * </pre>
      */
     public static String normalizePassage(String value) {
-        String v = trimToNull(value);
-        if (v == null) {
-            return null;
-        }
-        return v.charAt(0) == 'p' ? "P" + v.substring(1) : v;
+        return CryoBalanceChecker.normalizePassage(value);
     }
 
     /**
      * 代数格式：空（选填）或归一化后形如 {@code P3}。
      *
      * <p>★ <b>复用冻存批次的那一条规则</b>（{@link CryoBalanceChecker#requirePassage}，{@code ^P\d{1,3}$}）
-     * —— 甲方口里的「代数」在收样记录与冻存批次上是同一个概念，两处各写一个正则迟早会漂。
-     * 与冻存那边唯一的不同是这里<b>先把小写 p 转大写</b>（收样记录是外部手填的，{@code p3} 这种
-     * 一眼能看懂的写法不必让人重填）；{@code 3} / {@code 第3代} / {@code P1234} 照样拒。
+     * —— 两处使用相同的归一化与格式校验。
      */
     public static boolean isValidPassage(String value) {
-        String v = normalizePassage(value);
-        if (v == null) {
-            return true;
-        }
         try {
-            CryoBalanceChecker.requirePassage(v);
+            CryoBalanceChecker.requirePassage(value);
             return true;
         } catch (ServiceException e) {
             return false;
@@ -232,12 +222,13 @@ public final class SubmitSegmentRules {
      * @param requireSampleId POST 必须给所挂样本；PUT 不给 = 不改所挂样本
      */
     public static List<String> externalEmbedViolations(Long sampleId, boolean requireSampleId,
-                                                       String sampleType, String organoidSourceType) {
+                                                       String sampleType, String organoidSourceType, String species) {
         List<String> out = new ArrayList<>();
         if (requireSampleId && sampleId == null) {
             out.add("请选择要送样的样本（sampleId 不能为空）");
         }
         checkLength(out, "样本类型", sampleType, MAX_EMBED_SAMPLE_TYPE);
+        checkLength(out, "种属", species, MAX_SPECIES);
         checkLength(out, "类器官来源类型", organoidSourceType, MAX_EMBED_ORGANOID_SOURCE_TYPE);
         return out;
     }

@@ -88,6 +88,9 @@ public class Embed extends BaseEntity {
      */
     private String sampleType;
 
+    /** 记录手填种属；空值沿用关联样本。 */
+    private String species;
+
     /** 手动选择的收样类别；tissue / organoid，历史未选择为null。 */
     private String receiptKind;
 

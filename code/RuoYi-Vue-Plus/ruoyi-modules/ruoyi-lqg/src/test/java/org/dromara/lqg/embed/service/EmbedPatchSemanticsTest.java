@@ -1,11 +1,16 @@
 package org.dromara.lqg.embed.service;
 
+import cn.dev33.satoken.session.SaSession;
+import cn.dev33.satoken.stp.StpLogic;
+import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
+import org.dromara.common.core.domain.model.LoginUser;
 import org.dromara.common.core.exception.ServiceException;
+import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.lqg.auth.staff.directory.StaffDirectoryStub;
 import org.dromara.lqg.embed.domain.Embed;
 import org.dromara.lqg.embed.domain.bo.EmbedSubmitBo;
@@ -24,6 +29,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -113,6 +119,67 @@ class EmbedPatchSemanticsTest {
 
     // ── 夹具 ─────────────────────────────────────────────────────────────────
 
+    @Test
+    void speciesPatchTrimsCountsCodePointsAndClearsOnlyWhenPresent() throws Exception {
+        Fake fake = new Fake();
+        String max = "🐁".repeat(50);
+        fake.service().update(parse("{\"id\":9000002001,\"species\":\" " + max + " \"}"));
+        assertEquals(max, setValues(fake.updates.get(0)).get("species"));
+
+        fake.service().update(parse("{\"id\":9000002001,\"remark\":\"改备注\"}"));
+        assertFalse(setValues(fake.updates.get(1)).containsKey("species"));
+
+        for (String empty : List.of("null", "\"  \"")) {
+            fake.service().update(parse("{\"id\":9000002001,\"species\":" + empty + "}"));
+            Map<String, Object> set = setValues(fake.updates.get(fake.updates.size() - 1));
+            assertTrue(set.containsKey("species") && set.get("species") == null);
+        }
+        ServiceException invalid = assertThrows(ServiceException.class, () -> fake.service().update(
+            parse("{\"id\":9000002001,\"species\":\"" + max + "🐁\",\"remark\":\"不应保存\"}")));
+        assertEquals(400, invalid.getCode());
+        assertTrue(invalid.getMessage().contains("种属不能超过 50 字"));
+        assertEquals(4, fake.updates.size());
+    }
+
+    @Test
+    void createRejectsOversizeSpeciesBeforeWriting() throws Exception {
+        Fake fake = new Fake();
+        EmbedSubmitBo bo = parse("""
+            {"manualSampleNo":"QA-1","paraffinBlockNo":"BLOCK-1"}
+            """).value();
+        bo.setSpecies("🐁".repeat(51));
+        ServiceException invalid = assertThrows(ServiceException.class, () -> fake.service().create(bo));
+        assertEquals(400, invalid.getCode());
+        assertTrue(invalid.getMessage().contains("种属不能超过 50 字"));
+    }
+
+    @Test
+    void createStoresNormalizedSpeciesOrNull() throws Exception {
+        Fake fake = new Fake();
+        EmbedSubmitBo bo = parse("""
+            {"manualSampleNo":"QA-1","paraffinBlockNo":"BLOCK-1","species":" 鸡 "}
+            """).value();
+        LoginUser actor = new LoginUser();
+        actor.setUserId(1L);
+        SaSession session = new SaSession("embed-test").set(LoginHelper.LOGIN_USER_KEY, actor);
+        StpLogic previous = StpUtil.getStpLogic();
+        try {
+            StpUtil.setStpLogic(new StpLogic(previous.getLoginType()) {
+                @Override
+                public SaSession getTokenSession() {
+                    return session;
+                }
+            });
+            fake.service().create(bo);
+            bo.setSpecies("  ");
+            fake.service().create(bo);
+        } finally {
+            StpUtil.setStpLogic(previous);
+        }
+        assertEquals("鸡", fake.inserts.get(0).getSpecies());
+        assertNull(fake.inserts.get(1).getSpecies());
+    }
+
     private static PatchBody<EmbedSubmitBo> parse(String json) throws Exception {
         return PatchBody.parse(MAPPER, MAPPER.readTree(json), EmbedSubmitBo.class);
     }
@@ -131,6 +198,7 @@ class EmbedPatchSemanticsTest {
     private static final class Fake {
 
         final List<LambdaUpdateWrapper<?>> updates = new ArrayList<>();
+        final List<Embed> inserts = new ArrayList<>();
         String source = "internal";
 
         EmbedService service() {
@@ -146,15 +214,27 @@ class EmbedPatchSemanticsTest {
                         e.setSectionTime(LocalDate.of(2026, 9, 1));
                         yield e;
                     }
+                    case "selectCount" -> 0L;
+                    case "insert" -> {
+                        Embed inserted = (Embed) args[0];
+                        inserted.setId(ID + inserts.size());
+                        inserts.add(inserted);
+                        yield 1;
+                    }
                     case "update" -> {
                         updates.add((LambdaUpdateWrapper<?>) args[1]);
                         yield 1;
                     }
                     default -> throw new UnsupportedOperationException(method.getName());
                 });
-            // FIX V02b：补填段的校验与落库列在 EmbedFillWriter（本组用例不碰染色 / marker，两个依赖留空）
+            EmbedDictService dictionary = new EmbedDictService(null) {
+                @Override
+                public List<String> stainValues() {
+                    return List.of();
+                }
+            };
             return new EmbedService(embedMapper, null, null, new EmbedBlockNoGuard(embedMapper),
-                new EmbedFillWriter(null, null, StaffDirectoryStub.empty()));
+                new EmbedFillWriter(null, dictionary, StaffDirectoryStub.empty()));
         }
     }
 

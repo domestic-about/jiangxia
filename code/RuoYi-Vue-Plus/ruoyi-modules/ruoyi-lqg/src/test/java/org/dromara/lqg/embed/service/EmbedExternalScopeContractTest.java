@@ -1,12 +1,14 @@
 package org.dromara.lqg.embed.service;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.lqg.embed.domain.Embed;
 import org.dromara.lqg.embed.mapper.EmbedMapper;
 import org.dromara.lqg.ext.service.ExtEmbedAssemblyService;
+import org.dromara.lqg.embed.domain.vo.EmbedVo;
 import org.dromara.lqg.ext.service.ExtScopeService;
 import org.dromara.lqg.ext.service.ExtScopeServiceImpl;
 import org.dromara.lqg.sample.domain.Sample;
@@ -126,9 +128,9 @@ class EmbedExternalScopeContractTest {
     @DisplayName("PUT /mp/ext/embed/{id}：存在但不可见 / 已软删 / 不存在 → 同一个 404、同一句话，库里不动")
     void putHasNoExistenceOracle() {
         World w = new World();
-        ServiceException invisible = expect(() -> w.service().resubmit(EXT_C, E2001, null, "x", null));
-        ServiceException softDeleted = expect(() -> w.service().resubmit(EXT_C, E2005_SOFT_DELETED, null, "x", null));
-        ServiceException missing = expect(() -> w.service().resubmit(EXT_C, NOWHERE, null, "x", null));
+        ServiceException invisible = expect(() -> w.service().resubmit(EXT_C, E2001, null, "x", null, null));
+        ServiceException softDeleted = expect(() -> w.service().resubmit(EXT_C, E2005_SOFT_DELETED, null, "x", null, null));
+        ServiceException missing = expect(() -> w.service().resubmit(EXT_C, NOWHERE, null, "x", null, null));
 
         assertEquals(Integer.valueOf(404), invisible.getCode());
         assertEquals(ExtScopeService.EMBED_NOT_FOUND, invisible.getMessage());
@@ -141,15 +143,15 @@ class EmbedExternalScopeContractTest {
     @DisplayName("POST /mp/ext/embed：sampleId 存在但不可见 / 不存在 → 同一个 404、同一句话，不插行")
     void postHasNoExistenceOracle() {
         World w = new World();
-        ServiceException invisible = expect(() -> w.service().submit(EXT_C, S1001, "组织", null));
-        ServiceException missing = expect(() -> w.service().submit(EXT_C, NOWHERE, "组织", null));
+        ServiceException invisible = expect(() -> w.service().submit(EXT_C, S1001, "组织", null, null));
+        ServiceException missing = expect(() -> w.service().submit(EXT_C, NOWHERE, "组织", null, null));
         assertEquals(Integer.valueOf(404), invisible.getCode());
         assertEquals(ExtScopeService.SAMPLE_NOT_FOUND, invisible.getMessage());
         assertSame(invisible, missing);
 
         // 改挂到一个不可见 / 不存在的样本：同样不许借 PUT 探库
-        ServiceException moveInvisible = expect(() -> w.service().resubmit(EXT_A, E2006, S1005, "x", null));
-        ServiceException moveMissing = expect(() -> w.service().resubmit(EXT_A, E2006, NOWHERE, "x", null));
+        ServiceException moveInvisible = expect(() -> w.service().resubmit(EXT_A, E2006, S1005, "x", null, null));
+        ServiceException moveMissing = expect(() -> w.service().resubmit(EXT_A, E2006, NOWHERE, "x", null, null));
         assertSame(invisible, moveInvisible);
         assertSame(invisible, moveMissing);
         assertEquals(0, w.writes);
@@ -173,18 +175,18 @@ class EmbedExternalScopeContractTest {
     @DisplayName("看得见才会走到 400：同组别人的记录 / 样本、本人已无效的样本；本人待核验的样本照样能挂")
     void visibleButNotYoursIs400() {
         World w = new World();
-        ServiceException labBlock = expect(() -> w.service().resubmit(EXT_A, E2001, null, "改实验室的块", null));
+        ServiceException labBlock = expect(() -> w.service().resubmit(EXT_A, E2001, null, "改实验室的块", null, null));
         assertEquals(Integer.valueOf(400), labBlock.getCode());
         assertTrue(labBlock.getMessage().contains("只能修改重提本人提交的送样"), labBlock.getMessage());
 
-        ServiceException peers = expect(() -> w.service().submit(EXT_A, S1004, "组织", null));
+        ServiceException peers = expect(() -> w.service().submit(EXT_A, S1004, "组织", null, null));
         assertEquals(Integer.valueOf(400), peers.getCode(), "1004 是同组 extB 的：看得见、不能替他送样");
-        ServiceException invalid = expect(() -> w.service().submit(EXT_A, S1003, "组织", null));
+        ServiceException invalid = expect(() -> w.service().submit(EXT_A, S1003, "组织", null, null));
         assertEquals(Integer.valueOf(400), invalid.getCode());
         assertTrue(invalid.getMessage().contains("已判无效"), invalid.getMessage());
         assertEquals(0, w.writes);
 
-        Long id = w.service().submit(EXT_A, S1002, "组织", "肝类器官");
+        Long id = w.service().submit(EXT_A, S1002, "组织", "肝类器官", null);
         assertEquals(1, w.inserted.size());
         Embed row = w.inserted.get(0);
         assertEquals(id, row.getId());
@@ -195,15 +197,76 @@ class EmbedExternalScopeContractTest {
     @DisplayName("缺所挂样本 / 样本类型超长 → 400 字段级提示（FIX V03），且在任何可见性查询与写库之前")
     void missingSampleIdIs400() {
         World w = new World();
-        ServiceException e = expect(() -> w.service().submit(EXT_A, null, "组织", null));
+        ServiceException e = expect(() -> w.service().submit(EXT_A, null, "组织", null, null));
         assertEquals(Integer.valueOf(400), e.getCode());
         assertTrue(e.getMessage().contains("sampleId 不能为空"), e.getMessage());
-        ServiceException tooLong = expect(() -> w.service().submit(EXT_A, S1002, "样".repeat(51), null));
+        ServiceException tooLong = expect(() -> w.service().submit(EXT_A, S1002, "样".repeat(51), null, null));
         assertEquals(Integer.valueOf(400), tooLong.getCode());
         assertEquals(0, w.writes);
     }
 
     // ── 夹具 ─────────────────────────────────────────────────────────────────
+
+    @Test
+    void submitAndResubmitTrimReplaceAndClearSpecies() {
+        World w = new World();
+        EmbedExternalService service = w.service();
+        String max = "🐁".repeat(50);
+        service.submit(EXT_A, S1002, null, null, " " + max + " ");
+        assertEquals(max, w.inserted.get(0).getSpecies());
+
+        w.embeds.get(E2006).setVerifyStatus("invalid");
+        service.resubmit(EXT_A, E2006, null, null, null, " 鸡 ");
+        Map<String, Object> corrected = EmbedVerifyFillContractTest.setValues(w.updates.get(0));
+        assertEquals("鸡", corrected.get("species"));
+        assertEquals("pending", corrected.get("verify_status"));
+        for (String empty : Arrays.asList(null, "  ")) {
+            service.resubmit(EXT_A, E2006, null, null, null, empty);
+            Map<String, Object> cleared = EmbedVerifyFillContractTest.setValues(w.updates.get(w.updates.size() - 1));
+            assertTrue(cleared.containsKey("species") && cleared.get("species") == null);
+        }
+    }
+
+    @Test
+    void oversizeSpeciesIs400WithoutWritesAfterTheResubmitScopeCheck() {
+        World w = new World();
+        String tooLong = "🐁".repeat(51);
+        ServiceException post = expect(() -> w.service().submit(EXT_A, S1002, null, null, tooLong));
+        ServiceException put = expect(() -> w.service().resubmit(EXT_A, E2006, null, null, null, tooLong));
+        for (ServiceException e : List.of(post, put)) {
+            assertEquals(400, e.getCode());
+            assertTrue(e.getMessage().contains("种属不能超过 50 字"));
+        }
+        ServiceException hidden = expect(() -> w.service().resubmit(EXT_C, E2006, null, null, null, tooLong));
+        assertEquals(404, hidden.getCode());
+        assertEquals(0, w.writes);
+    }
+
+    @Test
+    void externalDetailCopiesSpeciesAfterVisibilityCheck() {
+        World w = new World();
+        EmbedVo row = new EmbedVo();
+        row.setSpecies("鸡");
+        row.setRecordedSpecies("鸡");
+        row.setSampleSpecies("人");
+        EmbedQueryService query = new EmbedQueryService(null, null, null, null) {
+            @Override
+            public EmbedVo detail(Long id) {
+                assertEquals(E2006, id);
+                return row;
+            }
+        };
+        var assembly = new ExtEmbedAssemblyService(w.scope(), query);
+        var detail = assembly.detail(EXT_A, E2006);
+        assertEquals("鸡", detail.getSpecies());
+        assertEquals("鸡", detail.getRecordedSpecies());
+        assertEquals("人", detail.getSampleSpecies());
+
+        row.setRecordedSpecies(null);
+        row.setSpecies("人");
+        assertEquals("人", assembly.detail(EXT_A, E2006).getSpecies());
+        assertEquals(404, expect(() -> assembly.detail(EXT_C, E2006)).getCode());
+    }
 
     private static ServiceException expect(Executable call) {
         return assertThrows(ServiceException.class, call);
@@ -224,6 +287,7 @@ class EmbedExternalScopeContractTest {
         final Map<Long, Sample> samples = new HashMap<>();
         final Map<Long, Embed> embeds = new HashMap<>();
         final List<Embed> inserted = new ArrayList<>();
+        final List<LambdaUpdateWrapper<?>> updates = new ArrayList<>();
         int writes;
 
         World() {
@@ -286,6 +350,7 @@ class EmbedExternalScopeContractTest {
                         yield 1;
                     }
                     case "update" -> {
+                        updates.add((LambdaUpdateWrapper<?>) args[1]);
                         writes++;
                         yield 1;
                     }

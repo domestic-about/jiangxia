@@ -59,8 +59,14 @@ public class EmbedVo implements Serializable {
     @Schema(description = "所挂样本的来源单位名称（读时带出）")
     private String sourceUnitName;
 
-    @Schema(description = "所挂样本的种属（读时带出，CR-20261009-18；本表不存）")
+    @Schema(description = "实际种属：优先记录手填值，否则沿用关联样本")
     private String species;
+
+    @Schema(description = "记录手填种属（编辑时回显，null 表示沿用关联样本）")
+    private String recordedSpecies;
+
+    @Schema(description = "关联样本的种属，用于编辑时提示默认值")
+    private String sampleSpecies;
 
     /**
      * 所挂样本的类别（读时带出；样本软删 / 查不到时为 null）。

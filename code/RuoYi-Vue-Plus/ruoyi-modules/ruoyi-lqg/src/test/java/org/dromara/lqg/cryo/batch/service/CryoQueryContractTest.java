@@ -2,6 +2,7 @@ package org.dromara.lqg.cryo.batch.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
@@ -15,6 +16,7 @@ import org.dromara.lqg.cryo.batch.mapper.CryoBatchMapper;
 import org.dromara.lqg.cryo.batch.mapper.CryoFlowMapper;
 import org.dromara.lqg.cryo.remind.mapper.CryoOverdueMapper;
 import org.dromara.lqg.cryo.remind.sql.CryoOverdueSqlProvider;
+import org.dromara.lqg.sample.service.SampleNameResolver;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -222,6 +224,19 @@ class CryoQueryContractTest {
                 || m.getName().startsWith("delete"))
             .count();
         assertEquals(0, writes, "写流水的接口属于 CRYO-FLOW-001，本票不该新增：" + writes);
+    }
+
+    @Test
+    void assemblesBatchWithNoPassageAndStillCalculatesOverdue() {
+        var service = new CryoQueryService(null, null, null, new SampleNameResolver(null), null);
+        var batch = new CryoBatch();
+        batch.setInMinus80("Y");
+        batch.setFreezeTime(LocalDate.now().minusDays(PROBE_DAYS + 1));
+        batch.setInitQty(5);
+        var row = service.assemble(List.of(batch), PROBE_DAYS).get(0);
+        assertNull(row.getPassage());
+        assertTrue(row.getOverdue());
+        assertEquals(5, row.getRemainingQty());
     }
 
     @Test

@@ -190,6 +190,7 @@ class CryoExportContractTest {
         empty.setInMinus80("Y");
         CryoExportVo emptyVo = CryoExportService.toExportVo(empty);
         assertEquals("3", emptyVo.getInitQty());
+        assertNull(emptyVo.getPassage(), "未填代数 = 空格子");
         assertNull(emptyVo.getPassageCycle(), "历史记录未填周期 = 空格子");
         assertEquals("0", emptyVo.getRemainingQty(), "取空 = 「0」，不是空格子");
     }

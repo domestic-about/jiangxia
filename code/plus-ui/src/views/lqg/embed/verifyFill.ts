@@ -6,8 +6,8 @@
 // 修法：PUT /lqg/embed/{id}/verify 带上 `fill`（补丁语义同 PUT /lqg/embed），后端与核验结论同一事务保存。
 //
 // 两组键（与后端 EmbedFillRules 逐字一致；口径 UI:mp.embed.form、FLOW:F-EMBED-01.step6 / step7）：
-//   · FILL_SUBMIT_KEYS：外部送样填的两项 —— 判为有效、判为无效都随核验一起保存；
-//   · FILL_LAB_KEYS：实验室补填的 15 项（「实验室核验有效后填」）—— 只随「判为有效并保存」保存；
+//   · FILL_SUBMIT_KEYS：外部送样填的三项 —— 判为有效、判为无效都随核验一起保存；
+//   · FILL_LAB_KEYS：实验室补填项（「实验室核验有效后填」）—— 只随「判为有效并保存」保存；
 //     判为无效不收（后端带了就 400），所以抽屉在判无效前把「改过却不会保存」的几项明说出来，不静默丢。
 //
 // ★ 为什么单独放在 .ts：组件里没法单测（verifyFill.spec.ts 直接跑这几个函数）。
@@ -15,11 +15,11 @@
 
 import type { EmbedFillForm } from '@/api/lqg/embed';
 
-/** 外部送样填的两项：判为有效、判为无效都随核验一起保存 */
-export const FILL_SUBMIT_KEYS = ['sampleType', 'organoidSourceType'] as const;
+/** 外部送样填的三项：判为有效、判为无效都随核验一起保存 */
+export const FILL_SUBMIT_KEYS = ['sampleType', 'organoidSourceType', 'species'] as const;
 
 /**
- * 实验室补填的 15 项：只随「判为有效并保存」一起保存。
+ * 实验室补填项：只随「判为有效并保存」一起保存。
  * 包埋人、操作人各是一对键：姓名 + 账号 id（embedById / operatorId，CR-20261012-22 从内部人员名单里选）。
  */
 export const FILL_LAB_KEYS = [
@@ -66,7 +66,7 @@ const canonical = (key: FillLabKey, value: unknown): unknown => {
 };
 
 /**
- * 实验室补填的 15 项里，抽屉打开以来**改过**的那几项（按抽屉里的顺序）。
+ * 抽屉打开以来**改过**的实验室补填项（按抽屉里的顺序）。
  *
  * @param before 抽屉打开时的补填段快照
  * @param now    现在的补填段
@@ -75,9 +75,9 @@ export function labChanges(before: EmbedFillForm, now: EmbedFillForm): FillLabKe
   return FILL_LAB_KEYS.filter((key) => JSON.stringify(canonical(key, before?.[key])) !== JSON.stringify(canonical(key, now?.[key])));
 }
 
-/** 判为无效时随原因一起保存的补填段：只有外部送样填的两项 */
+/** 判为无效时随原因一起保存的三个送检字段 */
 export function invalidFill(now: EmbedFillForm): EmbedFillForm {
-  return { sampleType: now?.sampleType ?? null, organoidSourceType: now?.organoidSourceType ?? null };
+  return { sampleType: now?.sampleType ?? null, organoidSourceType: now?.organoidSourceType ?? null, species: now?.species ?? null };
 }
 
 /**
@@ -90,12 +90,12 @@ export function invalidFill(now: EmbedFillForm): EmbedFillForm {
 export const VERIFY_FILL_TEXT = {
   zh_CN: {
     fillHint:
-      '工序时间、包埋人、染色、marker、操作人、备注可在这里一并补填，随「判为有效并保存」同一次保存；判为无效只保存原因和样本类型、类器官来源类型。',
+      '工序时间、包埋人、染色、marker、操作人、备注可在这里一并补填，随「判为有效并保存」同一次保存。判为无效会保存原因、种属、样本类型和类器官来源类型。',
     invalidDropsLab: '判为无效不会保存你在抽屉里补填的：{fields}（这些在核验有效后才补填）。要保存它们，请取消后点「判为有效并保存」。'
   },
   en_US: {
     fillHint:
-      'Process times, embedded by, stain, markers, operator and remark can be filled here and are saved together with "Approve and save"; "Reject" only saves the reason plus the sample type / organoid source type.',
+      'Use "Approve and save" to save process times, the person who embedded the sample, stains, markers, the operator and remarks. "Reject" saves the reason, species, sample type and organoid source type.',
     invalidDropsLab:
       '"Reject" will not save what you filled in the drawer: {fields} (these are filled after approval). To keep them, cancel and use "Approve and save".'
   }

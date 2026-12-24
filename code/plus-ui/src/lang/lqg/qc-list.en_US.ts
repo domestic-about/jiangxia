@@ -52,6 +52,10 @@ export default {
     search: 'Search',
     reset: 'Reset',
     refresh: 'Refresh',
-    empty: 'No matching samples (only verified valid samples have QC documents)'
+    empty: 'No matching samples (only verified valid samples have QC documents)',
+    emptyGuide: {
+      title: 'No samples have been verified as valid yet',
+      hint: 'Verify a sample as valid in Sample records or Organoid receipt records. Then return here and click "Open" to complete the sample QC sheet, organoid QC sheet, and organoid quality score sheet.'
+    }
   }
 };

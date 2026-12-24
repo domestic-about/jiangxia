@@ -20,7 +20,6 @@ import org.dromara.lqg.embed.mapper.EmbedMarkerMapper;
 import org.dromara.lqg.sample.domain.Sample;
 import org.dromara.lqg.sample.mapper.SampleMapper;
 import org.dromara.lqg.sample.domain.bo.SampleQueryBo;
-import org.dromara.lqg.sample.query.SampleSpeciesFilter;
 import org.dromara.lqg.sample.service.SampleNameResolver;
 import org.springframework.stereotype.Service;
 
@@ -269,10 +268,17 @@ public class EmbedQueryService {
                 }
             });
         }
-        if (SampleQueryBo.SPECIES_NONE.equals(trim(q.getSpecies()))) {
-            wrapper.and(w -> SampleSpeciesFilter.bySampleId(w, q.getSpecies()).or().isNull(Embed::getSampleId));
-        } else {
-            SampleSpeciesFilter.bySampleId(wrapper, q.getSpecies());
+        String species = trimToNull(q.getSpecies());
+        if (species != null) {
+            // 与 toVo 同序：记录手填优先，关联的未删除样本兜底。
+            String effectiveSpecies = "COALESCE(NULLIF(BTRIM(t_lqg_embed.species), ''), "
+                + "(SELECT NULLIF(BTRIM(s.species), '') FROM t_lqg_sample s "
+                + "WHERE s.id = t_lqg_embed.sample_id AND s.del_flag = '0'))";
+            if (SampleQueryBo.SPECIES_NONE.equals(species)) {
+                wrapper.apply(effectiveSpecies + " IS NULL");
+            } else {
+                wrapper.apply(effectiveSpecies + " = {0}", species);
+            }
         }
         // 按人（CR-20261012-22）：包埋人、操作人各一个，与操作人统计同一个口径
         PersonKey.apply(wrapper, Embed::getEmbedById, Embed::getEmbedBy, q.getEmbedByKey());
@@ -370,13 +376,17 @@ public class EmbedQueryService {
         vo.setSampleId(embed.getSampleId());
         vo.setManualSampleNo(embed.getManualSampleNo());
         vo.setInternalNo(embed.getManualSampleNo());
+        String recordedSpecies = trimToNull(embed.getSpecies());
+        String sampleSpecies = sample == null ? null : trimToNull(sample.getSpecies());
+        vo.setRecordedSpecies(recordedSpecies);
+        vo.setSampleSpecies(sampleSpecies);
+        vo.setSpecies(recordedSpecies != null ? recordedSpecies : sampleSpecies);
         if (sample != null) {
             // ★ 模板的「样本编号」= 内部编号，读时带出、不落库
             vo.setInternalNo(sample.getInternalNo());
             vo.setSubmitNo(sample.getSubmitNo());
             vo.setSampleVerifyStatus(sample.getVerifyStatus());
             vo.setSourceUnitName(sample.getSourceUnitName());
-            vo.setSpecies(sample.getSpecies());
             vo.setSampleKind(sample.getSampleKind());
         }
         vo.setParaffinBlockNo(embed.getParaffinBlockNo());
@@ -458,6 +468,10 @@ public class EmbedQueryService {
         } catch (Exception ignored) {
             return null;
         }
+    }
+
+    private static String trimToNull(String value) {
+        return StringUtils.isBlank(value) ? null : value.trim();
     }
 
     private static String trim(String value) {

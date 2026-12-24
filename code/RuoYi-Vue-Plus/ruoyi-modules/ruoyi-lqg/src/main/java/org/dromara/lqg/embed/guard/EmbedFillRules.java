@@ -5,6 +5,7 @@ import org.dromara.common.core.utils.StringUtils;
 import org.dromara.lqg.embed.domain.bo.EmbedFillBo;
 import org.dromara.lqg.embed.domain.bo.EmbedMarkerBo;
 import org.dromara.lqg.sample.domain.bo.PatchBody;
+import org.dromara.lqg.sample.guard.SubmitSegmentRules;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -19,9 +20,9 @@ import java.util.stream.Stream;
  *
  * <p>★ 键分两组，口径逐条对得上权威（FIX V02b / issue #147）：
  * <ul>
- *   <li>{@link #SUBMIT_KEYS}：<b>外部送样填的两项</b>（{@code UI:mp.embed.form} 外部只渲染「选择样本 → 样本类型、类器官来源类型」，
+ *   <li>{@link #SUBMIT_KEYS}：<b>外部送样可填的字段</b>（{@code UI:mp.embed.form} 外部只渲染「选择样本 → 样本类型、类器官来源类型、种属」，
  *       {@code FLOW:F-EMBED-01.step6} 的 writes）；</li>
- *   <li>{@link #LAB_KEYS}：<b>实验室补填的 13 项</b>——{@code UI:mp.embed.form}「石蜡块编号、工序时间、包埋人、染色、marker、操作人、备注
+ *   <li>{@link #LAB_KEYS}：<b>实验室补填项</b>——{@code UI:mp.embed.form}「石蜡块编号、工序时间、包埋人、染色、marker、操作人、备注
  *       都不渲染（实验室核验有效后填）」、{@code UI:admin.embed.list}「判有效后照常补填工序与染色」、
  *       {@code FLOW:F-EMBED-01.step2 / step3}。</li>
  * </ul>
@@ -39,11 +40,11 @@ public final class EmbedFillRules {
     /** 报错前缀（响应 msg = 前缀 + 逐条违规，用「；」隔开） */
     public static final String MSG_PREFIX = "补填的内容不符合要求：";
 
-    /** 外部送样填的两项（判有效、判无效都随核验一起保存） */
-    public static final List<String> SUBMIT_KEYS = List.of("sampleType", "organoidSourceType");
+    /** 外部送样可填的字段（判有效、判无效都随核验一起保存） */
+    public static final List<String> SUBMIT_KEYS = List.of("sampleType", "organoidSourceType", "species");
 
     /**
-     * 实验室补填的 15 项（只在判为有效时随核验一起保存）。包埋人、操作人各是一对键：姓名 + 账号 id
+     * 实验室补填项（只在判为有效时随核验一起保存）。包埋人、操作人各是一对键：姓名 + 账号 id
      * （{@code embedById} / {@code operatorId}，CR-20261012-22 从内部人员名单里选）。
      */
     public static final List<String> LAB_KEYS = List.of(
@@ -51,7 +52,7 @@ public final class EmbedFillRules {
         "agaroseSendTime", "paraffinEmbedTime", "sectionTime", "stainTypes", "stainOther", "markers",
         "operatorName", "operatorId", "remark");
 
-    /** 补填段全部 17 项 = {@link EmbedFillBo} 的字段（契约测试钉住两边一致） */
+    /** 补填段全部字段 = {@link EmbedFillBo} 的字段（契约测试钉住两边一致） */
     public static final List<String> ALL_KEYS = Stream.concat(SUBMIT_KEYS.stream(), LAB_KEYS.stream()).toList();
 
     /**
@@ -82,6 +83,7 @@ public final class EmbedFillRules {
     static {
         Map<String, String> labels = new LinkedHashMap<>();
         labels.put("sampleType", "样本类型");
+        labels.put("species", "种属");
         labels.put("receiptKind", "收样类别");
         labels.put("organoidSourceType", "类器官来源类型");
         labels.put("embedBy", "包埋人");
@@ -126,6 +128,7 @@ public final class EmbedFillRules {
         }
         EmbedFillBo v = body.value();
         checkLength(out, body, "sampleType", v.getSampleType(), MAX_SAMPLE_TYPE);
+        checkLength(out, body, "species", v.getSpecies(), SubmitSegmentRules.MAX_SPECIES);
         checkLength(out, body, "organoidSourceType", v.getOrganoidSourceType(), MAX_ORGANOID_SOURCE_TYPE);
         checkLength(out, body, "embedBy", v.getEmbedBy(), MAX_EMBED_BY);
         checkLength(out, body, "stainOther", v.getStainOther(), MAX_STAIN_OTHER);

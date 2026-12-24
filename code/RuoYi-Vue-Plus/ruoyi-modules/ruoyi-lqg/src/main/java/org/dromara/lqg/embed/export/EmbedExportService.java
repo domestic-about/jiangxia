@@ -57,7 +57,7 @@ public class EmbedExportService {
     public static final String SHEET_NAME = "石蜡包埋送样记录";
 
     /**
-     * <b>插入列</b>（CR-20261009-18）：「种属」紧跟「样本编号」—— 读所挂样本的种属。
+     * <b>插入列</b>（CR-20261009-18）：「种属」紧跟「样本编号」—— 取记录的实际种属。
      * 模板列一个字不动，规则与 {@code SampleExportService.ORGANOID_INSERTED_AFTER} 同一条。
      */
     public static final Map<String, String> INSERTED_AFTER = Map.of("种属", "样本编号", "收样类别", "类器官来源类型");

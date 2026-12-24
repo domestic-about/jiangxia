@@ -56,16 +56,17 @@ import {
 } from './layout'
 import { hasOtherStain, stainProblem, toggleStain } from './stain'
 import { useLeaveGuard } from '@/utils/leaveGuard'
+import { SPECIES_MAX } from '@/utils/species'
 
 // 石蜡包埋送样记录 · 填写页（UI:mp.embed.form）· EMBED-MP-001。
 //
 // 三种模式**由入口决定**（同样本、类器官两张表）：
-//   首页点表进来            → mode=new（内部全字段 / 外部三项）
+//   首页点表进来            → mode=new（内部全字段 / 外部送检字段）
 //   「我的 → 历史编辑记录」  → mode=edit（外部改自己的待核验 / 无效；内部改任何一条有效记录）
 //   「内部管理 → 石蜡包埋」  → mode=view（**一律只读**）
 //
 // 布局只认 `embedLayout(identity, verifyStatus, mine, mode)` 这个纯函数（fixture 驱动）：
-//   - 外部**只渲染三项**、石蜡块编号 / 工序 / 染色 / marker / 包埋人 / 操作人 / 备注一个都不出现；
+//   - 外部只渲染送检字段，包埋信息通过包埋卡片展示；
 //   - 内部看外部送来的待核验 / 无效 = 只读（核验走核验页 `pages/verify/embed`，后端普通 PUT 也直接拒）；
 //   - 只读页右上角的「修改」= `layout.showEditEntry`，把 mode 换成 `edit` 重算同一个纯函数
 //     —— 「按钮显不显示」与「能不能改」同源（CR-20260918-07）；
@@ -82,7 +83,7 @@ definePage({
 const store = useUserStore()
 
 const embedId = ref('')
-/** 所挂样本的种属（只读显示，CR-20261009-18） */
+/** 所挂样本的默认种属 */
 const sampleSpecies = ref('')
 /** 从样本填写页「给这个样本加石蜡块」带过来的样本 id（`?mode=new&sampleId=`） */
 const incomingSampleId = ref('')
@@ -202,24 +203,21 @@ async function load() {
   }
 }
 
-/**
- * 所挂样本的种属（CR-20261009-18，只读、随样本）：内部详情行上带着；外部的送样详情没有这个键
- * （对外的送样形状不加键），按所挂样本读一次外部样本详情（本人 / 同组的样本本来就看得到）。拉不到就显示「—」。
- */
-async function loadSampleSpecies(data: { species?: string | null, sampleId?: string | number | null }) {
-  if (isInternal.value) {
-    sampleSpecies.value = String(data.species ?? '')
-    return
-  }
-  if (!data.sampleId) {
+/** 老详情缺少 sampleSpecies 时，读取所挂样本的种属。 */
+async function loadSampleSpecies(data: Partial<EmbedDetail>) {
+  sampleSpecies.value = data.sampleSpecies ?? ''
+  if (data.sampleSpecies !== undefined || !data.sampleId) {
     return
   }
   try {
-    const sample = await fetchExtSampleDetail(String(data.sampleId))
-    sampleSpecies.value = String(sample.species ?? '')
+    const sample = isInternal.value
+      ? await fetchIntSampleDetail(data.sampleId)
+      : await fetchExtSampleDetail(data.sampleId)
+    sampleSpecies.value = sample.species ?? ''
   }
   catch {
-    sampleSpecies.value = ''
+    // 老详情里的 species 就是样本种属，样本详情取不到时仍可显示。
+    sampleSpecies.value = data.recordedSpecies === undefined ? data.species ?? '' : ''
   }
 }
 
@@ -335,7 +333,7 @@ function formatMs(ms: number): string {
 /**
  * 选了样本：
  *   · 内部 → 带出组织/类器官收样时间 / 组织/类器官处理时间（可改；用户已经填过的不覆盖）；
- *   · 外部 → 只记样本与送检单号（样本类型 / 类器官来源类型是外部自己填的两项）。
+ *   · 外部 → 记样本、送检单号和默认种属。
  */
 function onSamplePicked(sample: SampleLike) {
   form.value.sampleId = String(sample.id)
@@ -394,6 +392,10 @@ async function submit() {
     uni.showToast({ title: '请填石蜡块编号', icon: 'none' })
     return
   }
+  if (Array.from(form.value.species.trim()).length > SPECIES_MAX) {
+    uni.showToast({ title: `种属不能超过 ${SPECIES_MAX} 字`, icon: 'none' })
+    return
+  }
   const problem = stainProblem(form.value.stainTypes, form.value.stainOther)
   if (problem) {
     uni.showToast({ title: problem, icon: 'none' })
@@ -419,7 +421,6 @@ async function submit() {
       uni.showToast({ title: '已保存', icon: 'none' })
     }
     else {
-      // ★ 外部那条 PUT 是「覆盖两个字段」（AUTH-EXT-002 WARN-3），所以两个都带。
       await updateExtEmbed(embedId.value, externalEmbedPayload(form.value))
       uni.showToast({ title: '已保存', icon: 'none' })
     }
@@ -511,13 +512,15 @@ async function submit() {
               @update:model-value="(v: string) => setField(spec.key, v)"
               @pick="onPick(spec)"
             />
-            <!-- 种属（CR-20261009-18）：是样本的属性，选了样本就带出来；这里只读（改在样本记录 / 类器官收样记录） -->
             <FieldRow
-              v-if="spec.key === 'sampleId' && form.sampleId"
+              v-if="spec.key === 'sampleId'"
               label="种属"
               control="text"
-              readonly
-              :model-value="sampleSpecies || '—'"
+              :readonly="!editable"
+              :maxlength="SPECIES_MAX"
+              :model-value="editable ? form.species : (form.species || sampleSpecies || '—')"
+              :placeholder="sampleSpecies ? '默认：' + sampleSpecies : '请填写种属（选填）'"
+              @update:model-value="(v: string) => form.species = v"
             />
           </template>
         </view>

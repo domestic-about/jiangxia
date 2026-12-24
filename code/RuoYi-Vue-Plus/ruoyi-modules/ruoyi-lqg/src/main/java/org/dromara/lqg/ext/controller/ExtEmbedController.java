@@ -85,7 +85,7 @@ public class ExtEmbedController {
     @PostMapping
     public R<Long> submit(@Valid @RequestBody ExtEmbedSubmitBo bo) {
         return R.ok(embedExternalService.submit(currentUserId(), bo.getSampleId(),
-            bo.getSampleType(), bo.getOrganoidSourceType()));
+            bo.getSampleType(), bo.getOrganoidSourceType(), bo.getSpecies()));
     }
 
     /**
@@ -94,7 +94,7 @@ public class ExtEmbedController {
     @PutMapping("/{id}")
     public R<Void> resubmit(@PathVariable Long id, @RequestBody ExtEmbedSubmitBo bo) {
         embedExternalService.resubmit(currentUserId(), id, bo.getSampleId(),
-            bo.getSampleType(), bo.getOrganoidSourceType());
+            bo.getSampleType(), bo.getOrganoidSourceType(), bo.getSpecies());
         return R.ok();
     }
 

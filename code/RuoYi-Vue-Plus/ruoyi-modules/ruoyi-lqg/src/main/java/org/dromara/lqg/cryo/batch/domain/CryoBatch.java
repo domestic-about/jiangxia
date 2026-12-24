@@ -60,7 +60,7 @@ public class CryoBatch extends BaseEntity {
     private String cryoName;
 
     /**
-     * 代数，形如 {@code P3}（正则 {@code ^P\d{1,3}$}）；同一批次的代数不要求连续
+     * 代数（选填），有值时形如 {@code P3}（正则 {@code ^P\d{1,3}$}）；同一批次的代数不要求连续
      */
     private String passage;
 

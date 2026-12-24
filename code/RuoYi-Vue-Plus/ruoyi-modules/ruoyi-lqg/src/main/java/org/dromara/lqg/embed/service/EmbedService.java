@@ -57,8 +57,7 @@ import java.util.List;
  * <p>★ <b>所有校验在任何写操作之前</b>：accept 的每条「被拒」后面都跟一句库内断言
  * （「先落盘再报错」是它要抓的假绿形态）。
  *
- * <p>★ FIX V02b（issue #147）：补填段（{@code EmbedFillBo} 那 15 项：样本类型、类器官来源类型、七个工序时间、包埋人、
- * 染色、marker、操作人、备注）的校验与落库列收口到 {@link EmbedFillWriter} —— 本类的新增 / 修改与核验抽屉
+ * <p>★ FIX V02b（issue #147）：补填段（{@code EmbedFillBo}）的校验与落库列收口到 {@link EmbedFillWriter} —— 本类的新增 / 修改与核验抽屉
  * 「判为有效并保存」时一并保存的 {@code fill}（{@code EmbedVerifyService}）走<b>同一份规则</b>。
  *
  * @author EMBED-MODEL-001
@@ -121,6 +120,7 @@ public class EmbedService {
             entity.setVerifyTime(now);
             entity.setParaffinBlockNo(blockNo);
             entity.setSampleType(trimToNull(bo.getSampleType()));
+            entity.setSpecies(trimToNull(bo.getSpecies()));
             entity.setOrganoidSourceType(trimToNull(bo.getOrganoidSourceType()));
             // 前两个工序时间从样本带出、可改（FLOW:F-EMBED-01.step1）
             entity.setTissueReceiveTime(bo.getTissueReceiveTime());
@@ -206,7 +206,7 @@ public class EmbedService {
                 blockNoGuard.requireUnique(blockNo, exists.getId());
                 patch.set(Embed::getParaffinBlockNo, blockNo);
             }
-            // 补填段（15 项）：长度、染色（传了就整组替换，含 stainOther 的置空 / 必填）、marker（传了就整组替换）
+            // 补填段：长度、染色（传了就整组替换，含 stainOther 的置空 / 必填）、marker（传了就整组替换）
             // —— 校验全部在写库之前，与核验抽屉一并保存的 fill 同一份（EmbedFillWriter，FIX V02b）
             EmbedFillWriter.Prepared fill = fillWriter.prepare(body);
             // 补填段的列拼进同一条 UPDATE：没传 = 不动；传了空值 = 清空（FIX V33：以前 null = 不动，日期清不掉）

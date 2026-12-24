@@ -55,7 +55,7 @@ public class EmbedExportVo implements Serializable {
     private String internalNo;
 
     @ExcelProperty(value = "种属", index = 2)
-    @Schema(description = "插入列（模板里没有，CR-20261009-18）：紧跟「样本编号」，读所挂样本的种属")
+    @Schema(description = "插入列（模板里没有，CR-20261009-18）：紧跟「样本编号」，记录手填优先，关联样本兜底")
     private String species;
 
     @ExcelProperty(value = "样本类型", index = 3)

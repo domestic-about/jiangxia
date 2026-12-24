@@ -61,17 +61,15 @@
                     <span class="lqg-embed-drawer__muted"> · {{ form.submitNo || '—' }}</span>
                     <span class="lqg-embed-drawer__muted"> · {{ t('lqg.embed.drawer.sampleLocked') }}</span>
                   </span>
-                  <el-button v-if="mode === 'create'" link type="primary" @click="manualEntry = !manualEntry">
+                  <el-button v-if="mode === 'create'" link type="primary" @click="toggleManualEntry">
                     {{ t(manualEntry ? 'lqg.embed.drawer.switchToLinked' : 'lqg.embed.drawer.switchToManual') }}
                   </el-button>
                 </div>
               </el-form-item>
             </el-col>
-            <!-- 种属（CR-20261009-18）：是样本的属性，随所挂样本带出、这里不改（改在样本记录信息表 / 类器官收样记录） -->
             <el-col :span="12">
-              <el-form-item :label="t('lqg.species.label')">
-                <span>{{ speciesText(manualEntry ? null : form.species) }}</span>
-                <span class="lqg-embed-drawer__muted"> · {{ t('lqg.species.fromSample') }}</span>
+              <el-form-item :label="t('lqg.species.label')" prop="species">
+                <el-input v-model="form.species" :placeholder="speciesPlaceholder" maxlength="50" clearable />
               </el-form-item>
             </el-col>
             <el-col :span="12">
@@ -226,7 +224,7 @@
 
     <!-- 判无效的原因（外部看得到这句话） -->
     <el-dialog v-model="invalidDialog.visible" :title="t('lqg.embed.drawer.invalidReasonTitle')" width="460px" class="lqg-dialog-el" append-to-body>
-      <!-- FIX V02b：判为无效不收实验室补填的那 13 项 —— 抽屉里改过的，这里明说不会保存（不静默丢） -->
+      <!-- 判为无效时提示抽屉里改过的实验室补填项 -->
       <el-alert
         v-if="invalidDialog.dropped.length"
         type="warning"
@@ -278,7 +276,7 @@ import { fillText, invalidFill, labChanges } from './verifyFill';
 import type { FillLabKey } from './verifyFill';
 import { useI18n } from 'vue-i18n';
 import { useCloseGuard } from '@/utils/lqgCloseGuard';
-import { speciesText } from '@/components/lqg/SpeciesSelect/species';
+import { normalizeSpecies, SPECIES_MAX } from '@/components/lqg/SpeciesSelect/species';
 
 const emit = defineEmits<{ (e: 'saved'): void }>();
 
@@ -317,6 +315,7 @@ const submitting = ref(false);
 const mode = ref<Mode>('create');
 const sampleSearching = ref(false);
 const sampleOptions = ref<SampleVO[]>([]);
+const selectedSample = ref<SampleVO>();
 const manualEntry = ref(false);
 
 const formRef = ref<ElFormInstance>();
@@ -330,6 +329,7 @@ const emptyForm = (): EmbedForm & Partial<EmbedVO> => ({
   submitNo: null,
   sampleVerifyStatus: null,
   species: null,
+  sampleSpecies: null,
   paraffinBlockNo: null,
   sampleType: null,
   receiptKind: null,
@@ -361,6 +361,12 @@ const markers = ref<EmbedMarkerVO[]>([]);
 const invalidDialog = reactive<{ visible: boolean; reason: string; dropped: string[] }>({ visible: false, reason: '', dropped: [] });
 /** 打开抽屉那一刻的补填段（判无效前据此算「改过的实验室补填项」，FIX V02b） */
 const fillSnapshot = ref<EmbedFillForm | null>(null);
+
+const speciesPlaceholder = computed(() =>
+  form.value.sampleSpecies
+    ? t('lqg.embed.drawer.speciesDefault', { species: form.value.sampleSpecies })
+    : t('lqg.embed.drawer.speciesPlaceholder')
+);
 
 const title = computed(() =>
   mode.value === 'create'
@@ -396,6 +402,15 @@ const sampleStatusText = computed(() => {
 const rules = computed<ElFormRules>(() => ({
   sampleId: mode.value === 'create' ? [{ required: true, message: t('lqg.embed.drawer.sampleRequired'), trigger: 'change' }] : [],
   manualSampleNo: [{ required: true, whitespace: true, message: t('lqg.embed.drawer.manualSampleRequired'), trigger: 'blur' }],
+  species: [
+    {
+      validator: (_rule: unknown, value: string | null, callback: (error?: Error) => void) => {
+        const species = normalizeSpecies(value);
+        callback(species && Array.from(species).length > SPECIES_MAX ? new Error(t('lqg.species.tooLong')) : undefined);
+      },
+      trigger: 'blur'
+    }
+  ],
   // 石蜡块编号：内部新增必填；核验判有效必填（提交前再断一次）
   paraffinBlockNo:
     mode.value === 'create' ? [{ required: true, message: t('lqg.embed.drawer.paraffinBlockNoRequired'), trigger: 'blur' }] : []
@@ -431,10 +446,8 @@ const openAdd = async (presetSample?: SampleVO | null) => {
   form.value.operatorName = me.name;
   markers.value = [];
   sampleOptions.value = presetSample ? [presetSample] : [];
-  if (presetSample) {
-    form.value.sampleId = presetSample.id;
-    handleSampleChange(presetSample.id);
-  }
+  form.value.sampleId = presetSample?.id ?? null;
+  handleSampleChange(form.value.sampleId);
   visible.value = true;
 };
 
@@ -446,7 +459,7 @@ const open = async (row: EmbedVO) => {
   try {
     const res = await getEmbed(row.id);
     const detail = (res.data ?? row) as EmbedVO;
-    form.value = { ...emptyForm(), ...detail };
+    form.value = { ...emptyForm(), ...detail, species: detail.recordedSpecies ?? null, sampleSpecies: detail.sampleSpecies ?? null };
     manualEntry.value = mode.value === 'edit' && !detail.sampleId && !!detail.manualSampleNo;
     markers.value = (detail.markers ?? []).map((m) => ({ markerName: m.markerName ?? null, expression: m.expression ?? null }));
     if (markers.value.length === 0) {
@@ -483,13 +496,19 @@ const searchSamples = async (keyword: string) => {
 
 const sampleLabel = (sample: SampleVO) => [sample.internalNo, sample.submitNo, sample.species].filter(Boolean).join(' · ');
 
+const toggleManualEntry = () => {
+  manualEntry.value = !manualEntry.value;
+  form.value.sampleSpecies = manualEntry.value ? null : (selectedSample.value?.species ?? null);
+};
+
 /** 选样本后带出组织收样时间 / 组织处理时间（后端也会兜底带出，这里只是让用户先看到） */
-const handleSampleChange = (sampleId: string | number) => {
+const handleSampleChange = (sampleId: string | number | null) => {
   const sample = sampleOptions.value.find((s) => String(s.id) === String(sampleId));
+  selectedSample.value = sample;
+  form.value.sampleSpecies = sample?.species ?? null;
   if (!sample) {
     return;
   }
-  form.value.species = sample.species ?? null;
   form.value.tissueReceiveTime = form.value.tissueReceiveTime || sample.receiveDate || null;
   form.value.tissueProcessTime = form.value.tissueProcessTime || (sample.processTime ? String(sample.processTime).slice(0, 10) : null);
 };
@@ -524,7 +543,7 @@ const removeMarker = (index: number) => {
 // ── 提交 ────────────────────────────────────────────────────────────────────
 
 /**
- * 补填段（15 项，FIX V02b）：抽屉里除所挂样本与石蜡块编号以外的全部内容。
+ * 补填段（FIX V02b）：抽屉里除所挂样本与石蜡块编号以外的全部内容。
  *
  * ★ 普通保存（payload）与核验时的 `fill` 用的是**这同一份**取值 —— 后端也是同一份规则（EmbedFillWriter），
  *   不会出现「保存存得进、核验存不进」或反过来。
@@ -532,6 +551,7 @@ const removeMarker = (index: number) => {
 const fillPayload = (): EmbedFillForm => {
   const f = form.value;
   const body: EmbedFillForm = {
+    species: normalizeSpecies(f.species),
     sampleType: f.sampleType ?? null,
     receiptKind: f.receiptKind ?? null,
     organoidSourceType: f.organoidSourceType ?? null,
@@ -633,8 +653,8 @@ const submitSave = async () => {
  * 3. 核验抽屉里补填的内容**随 verify 请求的 `fill` 一起送**（FIX V02b / issue #147）：以前
  *    `EmbedVerifyBo` 只收 action / paraffinBlockNo / reason，工序 / 染色 / marker 等显示成可填、
  *    实际被静默丢弃。现在后端把 `fill` 与核验结论拼进同一条 UPDATE（规则与普通保存同一份）：
- *    「判为有效并保存」带整份补填段；「判为无效」只带样本类型、类器官来源类型（实验室补填的
- *    13 项在核验有效后才补填，改过的会在原因弹窗里明说不保存）。这里**仍然不**先发普通保存。
+ *    「判为有效并保存」带整份补填段；「判为无效」随原因保存种属、样本类型和类器官来源类型，
+ *    原因弹窗会提示改过的实验室补填项。
  */
 const preSaveIfEditable = async () => {
   if (mode.value !== 'verify' || !form.value.id || !shouldSaveBeforeVerify(form.value)) {
@@ -648,7 +668,7 @@ const submitValid = async () => {
     proxy?.$modal.msgWarning(t('lqg.embed.drawer.paraffinBlockNoRequired'));
     return;
   }
-  if (!validateStain()) {
+  if (!(await formRef.value?.validateField('species').catch(() => false)) || !validateStain()) {
     return;
   }
   submitting.value = true;
@@ -672,7 +692,10 @@ const submitValid = async () => {
   }
 };
 
-const openInvalidDialog = () => {
+const openInvalidDialog = async () => {
+  if (!(await formRef.value?.validateField('species').catch(() => false))) {
+    return;
+  }
   invalidDialog.reason = '';
   // 抽屉里改过、却不会随判无效保存的实验室补填项：弹窗里明说（FIX V02b，不静默丢）。
   // 没有快照（详情没读成功）就按「打开时全空」比，填了的一律算改过 —— 宁可多提示，不许漏
@@ -690,7 +713,7 @@ const submitInvalid = () => {
     try {
       await preSaveIfEditable();
       // ★ 与判有效同一条路：直接调 /verify，原因随这次请求一起送（不再先做必被拒的普通保存）；
-      //   样本类型、类器官来源类型的更正作为 fill 一并保存（FIX V02b），实验室补填项判无效不收
+      //   种属、样本类型和类器官来源类型作为 fill 一并保存
       await verifyEmbed(form.value.id as string | number, {
         action: 'invalid',
         reason: invalidDialog.reason,

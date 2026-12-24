@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -72,11 +73,11 @@ class CryoBatchPatchSemanticsTest {
     }
 
     @Test
-    @DisplayName("③ 清必填项（冻存数量 / 冻存时间 / 样品名称 / 代数）→ 400，不写库；液氮批次清掉位置 → 400")
+    @DisplayName("③ 清必填项（冻存数量 / 冻存时间 / 样品名称）→ 400，不写库；液氮批次清掉位置 → 400")
     void clearingRequiredIs400() {
         Fake fake = new Fake();
         for (String body : List.of("{\"id\":9000003003,\"initQty\":null}", "{\"id\":9000003003,\"freezeTime\":null}",
-            "{\"id\":9000003003,\"cryoName\":\"\"}", "{\"id\":9000003003,\"passage\":null}",
+            "{\"id\":9000003003,\"cryoName\":\"\"}",
             "{\"id\":9000003003,\"ln2Location\":null}")) {
             ServiceException e = assertThrows(ServiceException.class, () -> fake.service().update(parse(body)), body);
             assertEquals(Integer.valueOf(400), e.getCode(), body);
@@ -172,6 +173,37 @@ class CryoBatchPatchSemanticsTest {
         tooLong.setSpecies("人".repeat(51));
         assertThrows(ServiceException.class, () -> fake.service().create(tooLong));
         assertEquals(1, fake.inserts.size());
+    }
+
+    @Test
+    void optionalPassageCanBeOmittedClearedOrNormalizedAndRejectsInvalidInput() throws Exception {
+        Fake fake = new Fake();
+        String create = """
+            "sampleId":9000001001,"cryoName":"冻存批次","freezeTime":"2026-12-24","initQty":5,"inMinus80":"Y"
+            """;
+        for (String passage : List.of("", ",\"passage\":null", ",\"passage\":\"  \"")) {
+            fake.service().create(parse("{" + create + passage + "}").value());
+            assertNull(fake.inserts.get(fake.inserts.size() - 1).getPassage());
+        }
+        fake.service().create(parse("{" + create + ",\"passage\":\" p3 \"}").value());
+        assertEquals("P3", fake.inserts.get(3).getPassage());
+
+        fake.service().update(parse("{\"id\":9000003003,\"passage\":\" p12 \"}"));
+        assertEquals("P12", setValues(fake.updates.get(0)).get("passage"));
+        for (String empty : List.of("null", "\"  \"")) {
+            fake.service().update(parse("{\"id\":9000003003,\"passage\":" + empty + "}"));
+            Map<String, Object> cleared = setValues(fake.updates.get(fake.updates.size() - 1));
+            assertTrue(cleared.containsKey("passage") && cleared.get("passage") == null);
+        }
+
+        ServiceException invalidCreate = assertThrows(ServiceException.class,
+            () -> fake.service().create(parse("{" + create + ",\"passage\":\"3\"}").value()));
+        ServiceException invalidPatch = assertThrows(ServiceException.class, () -> fake.service().update(
+            parse("{\"id\":9000003003,\"passage\":\"p1234\",\"remark\":\"不应保存\"}")));
+        assertEquals(400, invalidCreate.getCode());
+        assertEquals(400, invalidPatch.getCode());
+        assertEquals(4, fake.inserts.size());
+        assertEquals(3, fake.updates.size());
     }
 
     private static PatchBody<CryoBatchSubmitBo> parse(String json) throws Exception {

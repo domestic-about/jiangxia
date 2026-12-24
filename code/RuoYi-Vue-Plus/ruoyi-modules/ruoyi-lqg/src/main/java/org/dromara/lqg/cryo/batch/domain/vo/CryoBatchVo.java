@@ -53,7 +53,7 @@ public class CryoBatchVo implements Serializable {
     @Schema(description = "冻存样品名称（手填）")
     private String cryoName;
 
-    @Schema(description = "代数，形如 P3")
+    @Schema(description = "代数（可空），有值时形如 P3")
     private String passage;
 
     @Schema(description = "传代周期：每 X 天（空 = 未填写）")

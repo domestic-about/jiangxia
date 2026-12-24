@@ -457,14 +457,14 @@ async function submit() {
           @update:model-value="(v: string) => form.remark = v"
         />
 
-        <wd-cell v-if="editable" title="代数" required marker-side="after">
+        <wd-cell v-if="editable" title="代数">
           <view class="cryo__passage">
             <text class="cryo__passage-p">P</text>
             <input
               class="cryo__passage-in"
               type="number"
               :value="passageDigits"
-              placeholder="1~3 位数字"
+              placeholder="选填，1~3 位数字"
               @input="onPassageInput"
             >
           </view>

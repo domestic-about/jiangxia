@@ -149,7 +149,7 @@ export default {
     cryoNamePlaceholder: 'Free text, e.g. T-hli01-GZ-N-P2-EM2-2e5',
     cryoNameRequired: 'Cryo sample name is required',
     passage: 'Passage',
-    passagePlaceholder: 'e.g. P2',
+    passagePlaceholder: 'e.g. P2 (optional)',
     passageRequired: 'Passage is required, e.g. P2',
     passageFormat: 'Passage must be P followed by digits, e.g. P2',
     freezeTime: 'Freeze time',

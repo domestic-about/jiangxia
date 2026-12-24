@@ -10,7 +10,7 @@ import java.io.Serializable;
  * 外部「石蜡包埋送样」的提交 / 改后重提入参（{@code POST /mp/ext/embed}、{@code PUT /mp/ext/embed/{id}}）。
  *
  * <p>★ <b>只有三个键</b>（doc/api-contract.md 第 63 行 / ticket §0 口径 3 与 4）：
- * {@code sampleId}（挂哪个本人送检的样本）、{@code sampleType}、{@code organoidSourceType}。
+ * {@code sampleId}（挂哪个本人送检的样本）、{@code sampleType}、{@code organoidSourceType}、{@code species}。
  *
  * <p>★ <b>刻意没有</b>石蜡块编号、七个工序时间、染色、marker、包埋人、操作人、核验状态、提交来源
  * —— 它们全部由实验室在核验 / 补填时填，外部夹带 <b>连反序列化的落点都没有</b>
@@ -41,6 +41,9 @@ public class ExtEmbedSubmitBo implements Serializable {
 
     @Schema(description = "样本类型（≤ 50 字）", maxLength = 50)
     private String sampleType;
+
+    @Schema(description = "记录种属，选填；留空沿用关联样本", maxLength = 50)
+    private String species;
 
     @Schema(description = "类器官来源类型（≤ 100 字）", maxLength = 100)
     private String organoidSourceType;

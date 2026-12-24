@@ -137,11 +137,11 @@ class SubmitSegmentRulesContractTest {
     @DisplayName("⑦ 外部石蜡包埋送样：POST 必须给所挂样本；样本类型 ≤ 50、类器官来源类型 ≤ 100")
     void externalEmbed() {
         assertEquals(List.of("请选择要送样的样本（sampleId 不能为空）"),
-            SubmitSegmentRules.externalEmbedViolations(null, true, "组织", null));
-        assertTrue(SubmitSegmentRules.externalEmbedViolations(null, false, "组织", null).isEmpty(),
+            SubmitSegmentRules.externalEmbedViolations(null, true, "组织", null, null));
+        assertTrue(SubmitSegmentRules.externalEmbedViolations(null, false, "组织", null, null).isEmpty(),
             "PUT 不给 sampleId = 不改所挂样本，不是错误");
-        assertEquals(List.of("样本类型不能超过 50 字", "类器官来源类型不能超过 100 字"),
-            SubmitSegmentRules.externalEmbedViolations(1L, true, repeat("样", 51), repeat("源", 101)));
+        assertEquals(List.of("样本类型不能超过 50 字", "种属不能超过 50 字", "类器官来源类型不能超过 100 字"),
+            SubmitSegmentRules.externalEmbedViolations(1L, true, repeat("样", 51), repeat("源", 101), "🐁".repeat(51)));
     }
 
     @Test
@@ -241,9 +241,9 @@ class SubmitSegmentRulesContractTest {
     }
 
     @Test
-    @DisplayName("⑭ 代数与冻存批次同一条规则（复用 CryoBalanceChecker.requirePassage），只多一步「小写 p 转大写」")
+    @DisplayName("⑭ 代数与冻存批次同一条规则（复用 CryoBalanceChecker.requirePassage），含小写 p 和空值")
     void passageRuleIsTheCryoRule() {
-        for (String v : new String[] {"P1", "P3", "P12", "P999", "P0", "P1234", "3", "P", "第3代", "PX", "P3 3"}) {
+        for (String v : new String[] {null, "", " p3 ", "P1", "P3", "P12", "P999", "P0", "P1234", "3", "P", "第3代", "PX", "P3 3"}) {
             boolean cryoAccepts;
             try {
                 org.dromara.lqg.cryo.batch.CryoBalanceChecker.requirePassage(v);
@@ -253,7 +253,6 @@ class SubmitSegmentRulesContractTest {
             }
             assertEquals(cryoAccepts, SubmitSegmentRules.isValidPassage(v), "「" + v + "」两边判法必须一致");
         }
-        // 冻存那边拒 p3；收样记录这边转成 P3 收下（外部手填，一眼能看懂的写法不让人重填）
         assertTrue(SubmitSegmentRules.isValidPassage("p3"));
     }
 
