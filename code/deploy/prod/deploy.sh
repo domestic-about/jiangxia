@@ -200,9 +200,10 @@ phase_artifacts() {
   ( cd "${ROOT}/code/RuoYi-Vue-Plus" \
       && mvn -q ${mvn_settings[@]+"${mvn_settings[@]}"} -Dmaven.repo.local="${ROOT}/.m2repo" \
            -Dmaven.wagon.http.retryHandler.count=3 -Dmaven.wagon.httpconnectionManager.ttlSeconds=60 \
-           -pl ruoyi-admin -am -DskipTests package ) \
+           -Pprod -pl ruoyi-admin -am -DskipTests clean package ) \
     || die "mvn package 失败"
   [ -f "${ROOT}/code/RuoYi-Vue-Plus/ruoyi-admin/target/ruoyi-admin.jar" ] || die "没有产出 ruoyi-admin.jar"
+  python3 "${HERE}/check-jar.py" "${ROOT}/code/RuoYi-Vue-Plus/ruoyi-admin/target/ruoyi-admin.jar"
   say "  ✓ ruoyi-admin.jar"
 
   say "② 网页工作台 dist（**production 模式**：VITE_APP_ENCRYPT=true + VITE_APP_BASE_API=/prod-api）"
@@ -220,6 +221,7 @@ phase_artifacts() {
 phase_upload() {
   local d="${LQG_DATA_DIR}"
   local R=(-e "${RSYNC_RSH}")
+  python3 "${HERE}/check-jar.py" "${ROOT}/code/RuoYi-Vue-Plus/ruoyi-admin/target/ruoyi-admin.jar"
   say "上传到 ${LQG_PROD_SSH}:${d}"
   "${SSH[@]}" "install -d -m 755 '${d}' '${d}/logs' '${d}/logs/backend' '${d}/logs/nginx' '${d}/tmp' '${d}/cert-origin' '${d}/acme-webroot' '${d}/certs' '${d}/remote' '${d}/oss'"
   "${SSH[@]}" "chmod 1777 '${d}/tmp'"

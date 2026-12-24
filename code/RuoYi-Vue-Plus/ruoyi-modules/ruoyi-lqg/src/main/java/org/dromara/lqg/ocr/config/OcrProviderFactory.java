@@ -6,8 +6,7 @@ import org.dromara.lqg.ocr.guard.OcrProviderGuard;
 import org.dromara.lqg.ocr.provider.NoneOcrProvider;
 import org.dromara.lqg.ocr.provider.OcrProvider;
 import org.dromara.lqg.ocr.provider.PaidOcrProvider;
-import org.dromara.lqg.ocr.provider.StubOcrProvider;
-import org.dromara.lqg.ocr.provider.WechatOcrProvider;
+import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -23,7 +22,7 @@ import java.util.TreeSet;
  * {@code lqg.ocr.paid-enabled} 改了、下一次请求就生效（与 {@code CryoOverdueProperties} 同一口径）。
  *
  * <p>★ 选择口径全在 {@link OcrProviderGuard}（纯函数、可单测）；本类只做两件机器活：
- * 把 Spring 注入的 provider 收成「bean 名 → 实例」、把 stub 的用例头透传给测试桩。
+ * 按 Spring bean 名匹配实现并调用识别。
  *
  * @author OCR-IMPL-001
  */
@@ -47,15 +46,10 @@ public class OcrProviderFactory {
      * 识别（统一入口；调用方已校验图片大小 / 格式）。
      *
      * @param image    图片字节（只在内存里，识别完即弃）
-     * @param stubCase 请求头 {@code X-Ocr-Stub-Case} 的值（非测试桩实现忽略它）
      * @return 原始文本行
      */
-    public List<String> recognize(byte[] image, String stubCase) {
-        OcrProvider provider = resolve();
-        if (provider instanceof StubOcrProvider stub) {
-            return stub.recognize(stubCase);
-        }
-        return provider.recognize(image);
+    public List<String> recognize(byte[] image) {
+        return resolve().recognize(image);
     }
 
     /**
@@ -112,14 +106,9 @@ public class OcrProviderFactory {
      * 其余实现用类名首字母小写（Spring 默认 bean 名）。
      */
     public static String nameOf(OcrProvider provider) {
-        if (provider instanceof NoneOcrProvider) {
-            return NoneOcrProvider.NAME;
-        }
-        if (provider instanceof StubOcrProvider) {
-            return StubOcrProvider.NAME;
-        }
-        if (provider instanceof WechatOcrProvider) {
-            return WechatOcrProvider.NAME;
+        Component component = AnnotatedElementUtils.findMergedAnnotation(provider.getClass(), Component.class);
+        if (component != null && !component.value().isEmpty()) {
+            return component.value();
         }
         String simple = provider.getClass().getSimpleName();
         return simple.isEmpty() ? "ocrProvider" : Character.toLowerCase(simple.charAt(0)) + simple.substring(1);

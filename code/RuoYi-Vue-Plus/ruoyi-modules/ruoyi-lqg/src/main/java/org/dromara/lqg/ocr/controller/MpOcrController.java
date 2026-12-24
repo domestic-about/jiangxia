@@ -6,10 +6,8 @@ import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.ratelimiter.annotation.RateLimiter;
 import org.dromara.lqg.ocr.config.OcrProperties;
 import org.dromara.lqg.ocr.domain.vo.OcrRecognizeVo;
-import org.dromara.lqg.ocr.provider.StubOcrProvider;
 import org.dromara.lqg.ocr.service.OcrRecognizeService;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -80,13 +78,11 @@ public class MpOcrController {
      * {@code global:rate_limit:/mp/ocr/recognize:9000000112}。
      *
      * @param file     图片（multipart 字段名 {@code file}）
-     * @param stubCase 测试桩用例（仅 dev / test 的 {@code StubOcrProvider} 读它）
      */
     @RateLimiter(key = "#{@ocrRateLimitKey.userKey()}",
         time = RATE_TIME_SECONDS, count = RATE_COUNT, message = "识别太频繁了，请稍后再试（每分钟最多 6 次）")
     @PostMapping("/recognize")
-    public R<OcrRecognizeVo> recognize(@RequestParam("file") MultipartFile file,
-                                       @RequestHeader(value = StubOcrProvider.CASE_HEADER, required = false) String stubCase) {
+    public R<OcrRecognizeVo> recognize(@RequestParam("file") MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new ServiceException("请先拍照或选择图片");
         }
@@ -105,7 +101,7 @@ public class MpOcrController {
             throw new ServiceException("图片读取失败，请重新拍照：" + e.getMessage());
         }
         // 图片只在这里的内存里活着：识别完即弃，不落 OSS、不进业务表
-        return R.ok(ocrRecognizeService.recognize(image, stubCase));
+        return R.ok(ocrRecognizeService.recognize(image));
     }
 
     /**

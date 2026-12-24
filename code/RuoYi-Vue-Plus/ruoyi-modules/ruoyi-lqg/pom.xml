@@ -178,7 +178,7 @@
           （将来拆出来的后端仓库）时找不到它，单测红、jar 打不出来，多阶段 Dockerfile 也因此构建不了。
           现在：
             · ocr-cases.json 放在本模块 src/main/resources/（dev / test 的 StubOcrProvider 运行时要读，
-              所以是主资源；内容只有测试数据，prod 下桩类不存在、配成 stub 会被护栏拒绝启动）；
+              生产打包排除该资源和测试桩）；
             · 导出对账用的四份甲方 xlsx 模板原件放在 src/test/resources/export-templates/（只进测试 classpath，
               不进 jar）；
             · 与仓库里那两份原件（doc/verify/fixtures/ocr-cases.json、_input/templates/*.xlsx）逐字节一致，
@@ -208,5 +208,27 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <profile>
+            <id>prod</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-jar-plugin</artifactId>
+                        <version>${maven-jar-plugin.version}</version>
+                        <configuration>
+                            <excludes>
+                                <exclude>**/DevWxIdentityResolver*</exclude>
+                                <exclude>**/StubOcrProvider*</exclude>
+                                <exclude>ocr-cases.json</exclude>
+                            </excludes>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 
 </project>

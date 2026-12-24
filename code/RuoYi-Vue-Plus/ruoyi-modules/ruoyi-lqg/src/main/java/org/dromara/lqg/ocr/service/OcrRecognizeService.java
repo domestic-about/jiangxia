@@ -51,12 +51,11 @@ public class OcrRecognizeService {
      * 识别并解析。
      *
      * @param image    图片字节（调用方已校验非空 / 大小 / 格式）
-     * @param stubCase 请求头 {@code X-Ocr-Stub-Case}（非测试桩忽略）
      * @return {@code {rawLines, fields}}（字段解析不出则不出现在 {@code fields} 里）
      * @throws ServiceException provider 不可用（含「未配 provider，请手动填写」）
      */
-    public OcrRecognizeVo recognize(byte[] image, String stubCase) {
-        List<String> rawLines = providerFactory.recognize(image, stubCase);
+    public OcrRecognizeVo recognize(byte[] image) {
+        List<String> rawLines = providerFactory.recognize(image);
         OcrRecognizeVo vo = new OcrRecognizeVo();
         vo.setRawLines(rawLines == null ? List.of() : rawLines);
         vo.setFields(OcrFieldParser.parse(rawLines, activeUnitNames()));

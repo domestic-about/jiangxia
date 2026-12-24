@@ -3,7 +3,6 @@ package org.dromara.lqg.ocr.guard;
 import org.dromara.lqg.ocr.provider.NoneOcrProvider;
 import org.dromara.lqg.ocr.provider.OcrProvider;
 import org.dromara.lqg.ocr.provider.PaidOcrProvider;
-import org.dromara.lqg.ocr.provider.StubOcrProvider;
 
 import java.util.Arrays;
 import java.util.Locale;
@@ -102,8 +101,8 @@ public final class OcrProviderGuard {
             return Optional.of("lqg.ocr.provider=" + target + " 没有对应实现（可用：" + sorted(availableNames)
                 + "）：配了一个不存在的方案，识别会静默回落到手填。已拒绝启动。");
         }
-        if (StubOcrProvider.NAME.equals(target) && isProd(activeProfiles)) {
-            return Optional.of("lqg.ocr.provider=" + StubOcrProvider.NAME + " 与 profile="
+        if ("stub".equals(target) && isProd(activeProfiles)) {
+            return Optional.of("lqg.ocr.provider=stub 与 profile="
                 + Arrays.toString(activeProfiles) + " 冲突：测试桩只允许存在于 dev / test（ADR-0007）。已拒绝启动。");
         }
         return Optional.empty();

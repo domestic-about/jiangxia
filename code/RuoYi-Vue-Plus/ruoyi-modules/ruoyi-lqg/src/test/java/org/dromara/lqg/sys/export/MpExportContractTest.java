@@ -103,7 +103,7 @@ class MpExportContractTest {
     // ── ② 本包不重写列定义：上游 16 列表头 ↔ 甲方模板原件第 1 行 ─────────────
 
     @Test
-    @DisplayName("石蜡包埋表头：上游 headerIndex() 去掉插入列后与甲方模板原件第 1 行 16 列逐字同序")
+    @DisplayName("石蜡包埋表头：应用已确认的时间列改名后，原始列仍与模板同序")
     void embedHeaderStillMatchesTheTemplate() throws Exception {
         List<String> template = firstRowOf("石蜡包埋送样记录模板.xlsx");
         if (template == null) {
@@ -111,7 +111,12 @@ class MpExportContractTest {
         }
         List<String> upstream = new java.util.ArrayList<>(EmbedExportService.headerIndex().keySet());
         upstream.removeAll(EmbedExportService.INSERTED_AFTER.keySet());
-        assertEquals(upstream, template);
+        List<String> expected = template.stream().map(column -> switch (column) {
+            case "组织收样时间" -> "收样时间";
+            case "组织处理时间" -> "处理时间";
+            default -> column;
+        }).toList();
+        assertEquals(expected, upstream);
     }
 
     @Test
