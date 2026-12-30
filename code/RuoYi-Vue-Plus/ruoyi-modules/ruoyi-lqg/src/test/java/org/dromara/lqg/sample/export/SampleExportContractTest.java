@@ -5,9 +5,19 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import cn.idev.excel.annotation.ExcelProperty;
+import org.apache.poi.ss.usermodel.DataFormatter;
+import org.apache.poi.ss.usermodel.HorizontalAlignment;
+import org.apache.poi.ss.usermodel.WorkbookFactory;
+import org.dromara.lqg.sample.domain.bo.SampleQueryBo;
+import org.dromara.lqg.sample.domain.vo.SampleVo;
+import org.dromara.lqg.sample.service.SampleQueryService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.mock.web.MockHttpServletResponse;
 
+import java.io.ByteArrayInputStream;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -24,7 +34,7 @@ import java.util.TreeMap;
  *
  * <p>钉住四条「靠人盯会回退」的口径：
  * <ol>
- *   <li><b>tissue 14 列 / organoid 8 列，表头逐字、按序</b>照甲方模板原件（organoid = 模板 7 列 +
+ *   <li><b>tissue 16 列 / organoid 11 列，表头逐字、按序</b>照甲方模板原件（organoid = 模板 7 列 +
  *       在「类器官类型」后插入的「代数」，CR-20260924-10 —— 甲方自己要加、模板原件里没有的列，
  *       只能以「插入列」的身份出现，模板列那 7 列仍然逐字对原件）；
  *       本类<b>同时读一遍</b> {@code _input/templates/样本记录信息表模板.xlsx} 与
@@ -61,14 +71,14 @@ class SampleExportContractTest {
     @Test
     @DisplayName("① 两个导出视图的列数 / 列名 / 列序：模板列逐字对甲方原件第 1 行，两张都在「来源单位」后插入「种属」，organoid 另在「类器官类型」后插入「代数」")
     void exportViewsMatchTemplates() {
-        assertEquals(15, annotatedHeader(SampleTissueExportVo.class).size(), "tissue = 模板 14 列 + 插入的「种属」");
-        assertEquals(10, annotatedHeader(SampleOrganoidExportVo.class).size(), "organoid = 模板 7 列 + 插入的「种属」「代数」");
+        assertEquals(16, annotatedHeader(SampleTissueExportVo.class).size());
+        assertEquals(11, annotatedHeader(SampleOrganoidExportVo.class).size());
         assertEquals(TISSUE_HEADER, annotatedHeader(SampleTissueExportVo.class));
         assertEquals(ORGANOID_HEADER, annotatedHeader(SampleOrganoidExportVo.class));
-        assertEquals(List.of("来源单位", "种属", "类器官类型", "代数", "收样日期", "内部编号", "处理时间", "细胞活率报告", "操作人", "备注"),
+        assertEquals(List.of("来源单位", "种属", "类器官类型", "代数", "收样日期", "内部编号", "处理时间", "细胞活率报告", "操作人", "备注", "收样备注"),
             ORGANOID_HEADER, "插入规则拼出来的表头（防呆：规则本身写反了也要红）");
         assertEquals(List.of("来源单位", "种属", "供体姓名", "性别", "年龄", "住院号", "组织类型", "收样日期", "内部编号",
-            "有无固定", "处理时间", "质控表", "细胞活率报告", "操作人", "备注"), TISSUE_HEADER);
+            "有无固定", "处理时间", "质控表", "细胞活率报告", "操作人", "备注", "收样备注"), TISSUE_HEADER);
 
         assertEquals(TISSUE_TEMPLATE, firstRowOfTemplate("样本记录信息表模板.xlsx"),
             "模板原件没改：「种属」不是模板列，别往模板列里塞");
@@ -77,18 +87,59 @@ class SampleExportContractTest {
     }
 
     @Test
-    @DisplayName("⑥ 插入列：只插在模板里存在的列后面，且插入的列名不与模板列重名（CR-20260924-10 / CR-20261009-18）")
+    @DisplayName("插入列锚点位于模板或已插入的列中，列名保持唯一")
     void insertedColumnsAreWellFormed() {
-        SampleExportService.ORGANOID_INSERTED_AFTER.forEach((column, after) -> {
-            assertTrue(ORGANOID_TEMPLATE.contains(after), "插入锚点「" + after + "」必须是模板里的列");
-            assertTrue(!ORGANOID_TEMPLATE.contains(column), "插入列「" + column + "」不许与模板列重名");
-        });
-        SampleExportService.TISSUE_INSERTED_AFTER.forEach((column, after) -> {
-            assertTrue(TISSUE_TEMPLATE.contains(after), "插入锚点「" + after + "」必须是模板里的列");
-            assertTrue(!TISSUE_TEMPLATE.contains(column), "插入列「" + column + "」不许与模板列重名");
-        });
-        // 组织样本不插代数
+        assertInsertedColumns(ORGANOID_TEMPLATE, SampleExportService.ORGANOID_INSERTED_AFTER);
+        assertInsertedColumns(TISSUE_TEMPLATE, SampleExportService.TISSUE_INSERTED_AFTER);
         assertTrue(!TISSUE_HEADER.contains("代数"));
+    }
+
+    private static void assertInsertedColumns(List<String> template, Map<String, String> insertedAfter) {
+        List<String> existing = new ArrayList<>(template);
+        insertedAfter.forEach((column, after) -> {
+            assertTrue(existing.contains(after), "缺少插入锚点「" + after + "」");
+            assertTrue(!existing.contains(column), "列名重复「" + column + "」");
+            existing.add(column);
+        });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"tissue", "organoid"})
+    void workbenchWorkbooksWriteReceiveRemarkAfterSubmitRemark(String kind) throws Exception {
+        SampleVo filled = new SampleVo();
+        filled.setRemark("送检备注");
+        filled.setReceiveRemark("内部收样备注");
+        SampleQueryService rows = new SampleQueryService(null, null, null, null, null, null) {
+            @Override
+            public List<SampleVo> exportRows(SampleQueryBo query) {
+                assertEquals(kind, query.getSampleKind());
+                return List.of(filled, new SampleVo());
+            }
+        };
+        var controller = new SampleExportController(new SampleExportService(rows));
+        var response = new MockHttpServletResponse();
+        boolean tissue = "tissue".equals(kind);
+        if (tissue) {
+            controller.exportTissue(null, response);
+        } else {
+            controller.exportOrganoid(null, response);
+        }
+
+        try (var book = WorkbookFactory.create(new ByteArrayInputStream(response.getContentAsByteArray()))) {
+            var sheet = book.getSheetAt(0);
+            List<String> headers = tissue ? TISSUE_HEADER : ORGANOID_HEADER;
+            var header = sheet.getRow(0);
+            assertEquals(headers.size(), header.getLastCellNum());
+            for (int i = 0; i < headers.size(); i++) {
+                assertEquals(headers.get(i), header.getCell(i).getStringCellValue());
+            }
+            int index = headers.size() - 1;
+            var row = sheet.getRow(1);
+            assertEquals("送检备注", row.getCell(index - 1).getStringCellValue());
+            assertEquals("内部收样备注", row.getCell(index).getStringCellValue());
+            assertEquals(HorizontalAlignment.CENTER, row.getCell(index).getCellStyle().getAlignment());
+            assertEquals("", new DataFormatter().formatCellValue(sheet.getRow(2).getCell(index)));
+        }
     }
 
     @Test

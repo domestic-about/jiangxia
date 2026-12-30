@@ -12,6 +12,7 @@ import org.dromara.lqg.auth.group.mapper.SourceUnitMapper;
 import org.dromara.lqg.auth.group.service.UnitQueryService;
 import org.dromara.lqg.auth.service.ExtProfileQueryService;
 import org.dromara.lqg.ext.domain.bo.ExtOrganoidSubmitBo;
+import org.dromara.lqg.ext.domain.bo.ExtSampleSubmitBo;
 import org.dromara.lqg.ext.service.ExtScopeService;
 import org.dromara.lqg.sample.domain.Sample;
 import org.dromara.lqg.sample.guard.SampleChildrenCheckers;
@@ -28,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -48,6 +50,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ExtOrganoidPassageContractTest {
 
     private static final long EXT_USER = 9000000111L;
+    private static final long INVALID_TISSUE = 9000001002L;
     private static final long PENDING_ORGANOID = 9000001012L;
 
     @BeforeAll
@@ -137,6 +140,31 @@ class ExtOrganoidPassageContractTest {
         assertNull(seg.getDonorName(), "类器官入参里根本没有组织样本字段");
     }
 
+    @Test
+    void externalTissueSubmitAndResubmitOnlyWriteSubmitFields() {
+        Fake fake = new Fake();
+        ExtSampleSubmitBo bo = new ExtSampleSubmitBo();
+        bo.setSourceUnitName("A 医院");
+        bo.setSpecies("人");
+        bo.setDonorName("测试供体");
+        bo.setTissueType("肝组织");
+        bo.setRemark("外部更新的送检备注");
+
+        fake.service().submitTissue(EXT_USER, bo);
+        Sample inserted = fake.inserts.get(0);
+        assertNull(inserted.getHasPathology());
+        assertNull(inserted.getReceiveRemark());
+        assertEquals(bo.getRemark(), inserted.getRemark());
+
+        fake.service().resubmitTissue(EXT_USER, INVALID_TISSUE, bo);
+        assertEquals(1, fake.updates.size());
+        Map<String, Object> set = setValues(fake.updates.get(0));
+        assertEquals("pending", set.get("verify_status"));
+        assertEquals(bo.getRemark(), set.get("remark"));
+        assertFalse(set.containsKey("has_pathology"), "重提应保留历史病理值");
+        assertFalse(set.containsKey("receive_remark"), "重提应保留历史收样备注");
+    }
+
     // ── 夹具 ─────────────────────────────────────────────────────────────────
 
     /** UPDATE 的 SET 子句 → 「列 → 值」（与 SampleVerifySegmentContractTest 同一写法）。 */
@@ -158,7 +186,7 @@ class ExtOrganoidPassageContractTest {
         return new SampleFieldCipher(props);
     }
 
-    /** 假库：一条本人的待核验类器官收样 + 一个单位（A 医院，本人绑定的）；记下 INSERT / UPDATE。 */
+    /** 假库：本人的待核验类器官与曾收样的无效组织样本，记下 INSERT / UPDATE。 */
     private static final class Fake {
 
         final List<Sample> inserts = new ArrayList<>();
@@ -167,7 +195,7 @@ class ExtOrganoidPassageContractTest {
         ExtSampleSubmitService service() {
             SampleMapper sampleMapper = (SampleMapper) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class<?>[]{SampleMapper.class}, (proxy, method, args) -> switch (method.getName()) {
-                    case "selectById" -> pendingOrganoid((Long) args[0]);
+                    case "selectById" -> existingSample((Long) args[0]);
                     case "nextSubmitNoSeq" -> 99L;
                     case "insert" -> {
                         Sample s = (Sample) args[0];
@@ -218,18 +246,25 @@ class ExtOrganoidPassageContractTest {
             return unit;
         }
 
-        private static Sample pendingOrganoid(Long id) {
-            if (id == null || id != PENDING_ORGANOID) {
+        private static Sample existingSample(Long id) {
+            if (id == null || (id != PENDING_ORGANOID && id != INVALID_TISSUE)) {
                 return null;
             }
             Sample s = new Sample();
             s.setId(id);
-            s.setSampleKind("organoid");
-            s.setVerifyStatus("pending");
             s.setSubmitSource("external");
             s.setSubmitterId(EXT_USER);
             s.setSourceUnitId(9000009001L);
             s.setSourceUnitName("A 医院");
+            if (id == INVALID_TISSUE) {
+                s.setSampleKind("tissue");
+                s.setVerifyStatus("invalid");
+                s.setHasPathology("Y");
+                s.setReceiveRemark("历史收样备注");
+                return s;
+            }
+            s.setSampleKind("organoid");
+            s.setVerifyStatus("pending");
             s.setSpecies("鼠兔");
             s.setOrganoidType("肝类器官");
             s.setPassage("P3");

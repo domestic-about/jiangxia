@@ -152,7 +152,7 @@ public class SampleVerifyService {
      *
      * <p>★ 语义 = 「送检段整体替换」（与 AUTH-GROUP-001 的 {@code PUT /mp/ext/profile} 同款）：
      * 没传的送检段字段按清空处理，外部填写页是整份提交的。本类只写**本类别**的送检段列
-     * （tissue：来源单位、供体姓名、性别、年龄、住院号、组织类型、有无病理、备注；
+     * （tissue：来源单位、供体姓名、性别、年龄、住院号、组织类型、备注；
      * organoid：来源单位、类器官类型、代数、备注）。
      *
      * @param sampleId 样本 id
@@ -253,8 +253,10 @@ public class SampleVerifyService {
         if (!missing.isEmpty()) {
             throw new ServiceException("判有效必须同时给收样日期与内部编号，缺少：" + String.join("、", missing), 400);
         }
-        SubmitSegmentRules.throwIfAny(SubmitSegmentRules.receiveViolations(bo.getInternalNo(), bo.getIsFixed(),
-            bo.getHasQcSheet(), bo.getHasViabilityReport(), bo.getOperatorName()));
+        String kind = sample.getSampleKind();
+        SubmitSegmentRules.throwIfAny(SubmitSegmentRules.receiveViolations(kind, bo.getInternalNo(), bo.getIsFixed(),
+            bo.getHasQcSheet(), bo.getHasViabilityReport(), bo.getHasPathology(), bo.getOperatorName(),
+            bo.getReceiveRemark()));
         String internalNo = SampleKindRules.normalize(bo.getInternalNo());
         requireInternalNoUnique(internalNo, sample.getId());
         // 操作人（做实验的人，不是点核验的人）：请求里带了才动；带了账号 id 以它为准（CR-20261012-22）
@@ -281,6 +283,10 @@ public class SampleVerifyService {
             .set(bo.getHasQcSheet() != null, Sample::getHasQcSheet, trimToNull(bo.getHasQcSheet()))
             .set(bo.getHasViabilityReport() != null, Sample::getHasViabilityReport,
                 trimToNull(bo.getHasViabilityReport()))
+            .set(bo.getHasPathology() != null, Sample::getHasPathology,
+                SubmitSegmentRules.normalizeHasPathology(kind, bo.getHasPathology()))
+            .set(bo.getReceiveRemark() != null, Sample::getReceiveRemark,
+                SubmitSegmentRules.normalizeReceiveRemark(bo.getReceiveRemark()))
             .set(operatorGiven, Sample::getOperatorId, operator.id())
             .set(operatorGiven, Sample::getOperatorName, operator.name());
         applySegment(patch, segment);

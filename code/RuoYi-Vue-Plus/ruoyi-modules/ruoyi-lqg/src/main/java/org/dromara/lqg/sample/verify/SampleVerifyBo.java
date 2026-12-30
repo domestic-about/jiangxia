@@ -14,7 +14,7 @@ import java.util.Date;
 /**
  * 核验入参（doc/api-contract.md 的 {@code PUT /lqg/sample/{id}/verify}）：
  * {@code {action:"valid"|"invalid", receiveDate, internalNo, isFixed, processTime, hasQcSheet,
- * hasViabilityReport, operatorId, operatorName, reason}}。
+ * hasViabilityReport, hasPathology, operatorId, operatorName, receiveRemark, reason}}。
  *
  * <p>★ 必填是**按 action 分化**的，所以不在这里用 Bean Validation 表达（那会把 valid / invalid
  * 两组必填混成一组超集）：{@code action=valid} 时 {@code receiveDate} + {@code internalNo} 必填，
@@ -83,6 +83,9 @@ public class SampleVerifyBo implements Serializable {
     @Schema(description = "细胞活率报告 Y / N")
     private String hasViabilityReport;
 
+    @Schema(description = "有无病理 Y / N（组织样本，判有效时填写）")
+    private String hasPathology;
+
     /**
      * 操作人（默认带当前登录人，可改）
      */
@@ -95,6 +98,9 @@ public class SampleVerifyBo implements Serializable {
     @Schema(description = "操作人 user_id")
     private Long operatorId;
 
+    @Schema(description = "收样备注（判有效时填写，最多 500 字）", maxLength = 500)
+    private String receiveRemark;
+
     /**
      * 无效原因（action=invalid 必填；外部可见）
      */
@@ -103,7 +109,7 @@ public class SampleVerifyBo implements Serializable {
 
     /**
      * 送检段（可选，整段替换；不带 = 不动）。核验抽屉里改过的来源单位、供体姓名、性别、年龄、住院号、
-     * 组织类型 / 类器官类型、代数（类器官，CR-20260924-10）、有无病理、备注随核验一起保存（FIX V02 / issue #147）。
+     * 组织类型 / 类器官类型、代数（类器官，CR-20260924-10）、备注随核验一起保存（FIX V02 / issue #147）。
      */
     @Schema(description = "送检段（可选；带了就与核验结论同一事务整段保存，不带 = 送检段不动）")
     private SampleSubmitSegmentBo submitSegment;

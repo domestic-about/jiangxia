@@ -8,7 +8,7 @@ import java.io.Serializable;
 
 /**
  * 样本的<b>送检段</b>（FLOW:F-SAMPLE-01.step1 的 {@code writes} 里除身份列以外的那一组）：
- * 来源单位、种属、供体姓名、性别、年龄、住院号、组织类型 / 类器官类型、代数（类器官）、有无病理、备注。
+ * 来源单位、种属、供体姓名、性别、年龄、住院号、组织类型 / 类器官类型、代数（类器官）、备注。
  *
  * <p>★ 三条写路径共用这一个形状、共用 {@code SubmitSegmentRules} 那一份必填与格式、共用
  * {@code SampleSubmitSegmentWriter} 那一份落库列（FIX V02，避免两套规则）：
@@ -21,7 +21,7 @@ import java.io.Serializable;
  * </ul>
  *
  * <p>★ 语义 = <b>整段替换</b>：按样本<b>自己的</b> {@code sample_kind} 写本类别的那几列，没传的按清空处理
- * （组织样本：来源单位、种属、供体姓名、性别、年龄、住院号、组织类型、有无病理、备注；
+ * （组织样本：来源单位、种属、供体姓名、性别、年龄、住院号、组织类型、备注；
  * 类器官：来源单位、种属、类器官类型、代数、备注）。另一类的类型列（含代数）传了也不生效。
  *
  * <p>★ 本类<b>没有</b>身份列（{@code submitNo / submitSource / submitterId / sampleKind}）、
@@ -66,9 +66,6 @@ public class SampleSubmitSegmentBo implements Serializable {
 
     @Schema(description = "代数（类器官选填，形如 P3；小写 p 自动转大写；组织样本不落库）", example = "P3")
     private String passage;
-
-    @Schema(description = "有无病理（组织样本）", allowableValues = {"Y", "N"})
-    private String hasPathology;
 
     @Schema(description = "备注（≤ 500 字）", maxLength = 500)
     private String remark;

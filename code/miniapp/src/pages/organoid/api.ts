@@ -14,7 +14,7 @@ import type { SampleDetail } from '@/api/sample'
 import { http } from '@/utils/request'
 import { normalizePassage } from './layout'
 
-/** 类器官收样表单值（内外部共用一份；外部只渲染其中的四项） */
+/** 类器官收样表单值（内外部共用一份；外部只渲染送检字段） */
 export interface OrganoidFormValue {
   /** 选中的单位 id（手填单位时为 null） */
   sourceUnitId: string | number | null
@@ -33,6 +33,7 @@ export interface OrganoidFormValue {
   /** 操作人账号 id（从内部人员名单里选，CR-20261012-22；'' = 没填，或历史手填的姓名没关联账号） */
   operatorId: string
   remark: string
+  receiveRemark: string
 }
 
 /** 空表单（新增时用） */
@@ -50,6 +51,7 @@ export function emptyOrganoidForm(): OrganoidFormValue {
     operatorName: '',
     operatorId: '',
     remark: '',
+    receiveRemark: '',
   }
 }
 
@@ -76,6 +78,7 @@ export function toOrganoidFormValue(detail: Partial<SampleDetail> | null | undef
     operatorName: str(detail.operatorName),
     operatorId: str(detail.operatorId),
     remark: str(detail.remark),
+    receiveRemark: str(detail.receiveRemark),
   }
 }
 
@@ -119,6 +122,7 @@ export function internalOrganoidPatch(form: OrganoidFormValue): Record<string, u
     // 操作人账号 id（CR-20261012-22）：与姓名是一对，后端带了 id 以它为准
     operatorId: personIdOf(form.operatorId),
     remark: form.remark.trim(),
+    receiveRemark: form.receiveRemark.trim() || null,
   }
 }
 

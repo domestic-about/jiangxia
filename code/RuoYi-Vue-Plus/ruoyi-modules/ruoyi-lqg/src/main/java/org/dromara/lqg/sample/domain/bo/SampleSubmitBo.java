@@ -69,9 +69,6 @@ public class SampleSubmitBo implements Serializable {
     @Schema(description = "代数（organoid 类选填，形如 P3；tissue 类不落库）", example = "P3")
     private String passage;
 
-    @Schema(description = "有无病理 Y / N")
-    private String hasPathology;
-
     @Schema(description = "收样日期 yyyy-MM-dd（两类都必填）")
     @JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDate receiveDate;
@@ -92,11 +89,17 @@ public class SampleSubmitBo implements Serializable {
     @Schema(description = "细胞活率报告 Y / N（按钮手点）")
     private String hasViabilityReport;
 
+    @Schema(description = "有无病理 Y / N（组织样本收样信息）")
+    private String hasPathology;
+
     @Schema(description = "操作人 user_id（从内部人员名单里选，CR-20261012-22；带了就以它为准）")
     private Long operatorId;
 
     @Schema(description = "操作人姓名（默认带当前登录人；带了 operatorId 时以名单里的姓名为准）")
     private String operatorName;
+
+    @Schema(description = "收样备注（仅内部，最多 500 字）", maxLength = 500)
+    private String receiveRemark;
 
     @Schema(description = "备注")
     private String remark;

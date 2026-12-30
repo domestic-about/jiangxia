@@ -123,7 +123,6 @@ public class ExtSampleAssemblyService {
         vo.setTissueType(sample.getTissueType());
         vo.setOrganoidType(sample.getOrganoidType());
         vo.setPassage(sample.getPassage());
-        vo.setHasPathology(sample.getHasPathology());
         vo.setRemark(sample.getRemark());
         vo.setVerifyStatus(sample.getVerifyStatus());
         vo.setInvalidReason(sample.getInvalidReason());

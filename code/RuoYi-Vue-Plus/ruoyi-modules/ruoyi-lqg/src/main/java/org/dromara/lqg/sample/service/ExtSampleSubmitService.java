@@ -175,7 +175,6 @@ public class ExtSampleSubmitService {
         fields.setAge(src.getAge());
         fields.setHospitalNo(src.getHospitalNo());
         fields.setTissueType(src.getTissueType());
-        fields.setHasPathology(src.getHasPathology());
         fields.setRemark(src.getRemark());
         resubmitExternal(userId, sampleId, SampleKindRules.KIND_TISSUE, fields);
     }
@@ -255,7 +254,6 @@ public class ExtSampleSubmitService {
         seg.setAge(src.getAge());
         seg.setHospitalNo(src.getHospitalNo());
         seg.setTissueType(src.getTissueType());
-        seg.setHasPathology(src.getHasPathology());
         seg.setRemark(src.getRemark());
         return seg;
     }

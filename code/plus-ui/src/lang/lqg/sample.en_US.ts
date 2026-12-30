@@ -88,6 +88,7 @@ export default {
     hint: 'Slicing / staining',
     updateTime: 'Last modified',
     remark: 'Remark',
+    receiveRemark: 'Receipt remark',
     relation: 'Paraffin / Cryo',
     action: 'Actions'
   },
@@ -187,6 +188,7 @@ export default {
     required: 'Required',
     numberRequired: 'Internal no. is required',
     receiveDateRequired: 'Receive date is required',
+    receiveRemarkTooLong: 'Receipt remark must be 500 characters or fewer',
     kindRequired: 'Sample kind is required',
     tissueRequired: 'Tissue type is required',
     organoidRequired: 'Organoid type is required',
@@ -217,6 +219,7 @@ export default {
     hasViabilityReport: 'Viability report',
     operatorName: 'Operator',
     remark: 'Remark',
+    receiveRemark: 'Receipt remark',
     submitterName: 'Submitter',
     groupName: 'Group',
     verifyStatus: 'Verify status',
@@ -225,7 +228,7 @@ export default {
   },
 
   verifyHintOrganoid:
-    'Organoid submission from outside: the submission part verifies source unit, organoid type, passage and remark; the receiving part fills receive date, internal no., process time, viability report and operator.',
+    'Organoid submission from outside: the submission part verifies source unit, organoid type, passage and remark; the receiving part fills receive date, internal no., process time, viability report and operator. The receipt remark is optional.',
   verifyHintTissue: 'Tissue sample submitted outside: receive date and internal no. are required, and the internal no. is unique.',
   allSamples: 'All samples',
   loading: 'Loading…'

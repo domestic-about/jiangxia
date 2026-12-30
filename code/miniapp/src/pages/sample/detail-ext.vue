@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import type { DocListRow } from '@/api/doc'
 import { fetchExtDocList } from '@/api/doc'
-import type { EmbedRow, SampleDetail } from '@/api/sample'
+import type { EmbedRow, ExtSampleDetail } from '@/api/sample'
 import { fetchExtSampleDetail } from '@/api/sample'
 import EmbedCard from '@/components/lqg/EmbedCard.vue'
 import NoteBar from '@/components/lqg/NoteBar.vue'
@@ -39,7 +39,7 @@ definePage({
   },
 })
 
-const detail = ref<SampleDetail | null>(null)
+const detail = ref<ExtSampleDetail | null>(null)
 const loading = ref(true)
 const failed = ref(false)
 const sampleId = ref<string>('')
@@ -85,7 +85,7 @@ const invalidReason = computed(() => detail.value?.invalidReason || '这条记�
 /** 只有后端说可改（本人 + 待核验 / 无效）才出「修改后重新提交」 */
 const canResubmit = computed(() => detail.value?.editable === true && (isInvalid.value || verifyStatus.value === 'pending'))
 /** 内部编号：接口给了才显示（开关在后端） */
-const internalNo = computed(() => (detail.value as Record<string, unknown> | null)?.['internalNo'] as string | undefined)
+const internalNo = computed(() => detail.value?.internalNo)
 /**
  * 第②段的石蜡包埋卡片（AUTH-EXT-002）：后端按可见样本集合给全部未删记录，
  * **含外部自己提交还没核验的送样**（`paraffinBlockNo` 空）。空数组 / 缺键都按空处理。
@@ -123,7 +123,6 @@ const rows = computed(() => {
     // 类器官收样记录的两行是「类器官类型」+「代数」（代数是外部自己填的，CR-20260924-10）；组织样本没有代数
     { label: d.sampleKind === 'organoid' ? '类器官类型' : '组织类型', value: str(d.tissueType) || str(d.organoidType), mono: false },
     { label: '代数', value: d.sampleKind === 'organoid' ? str(d.passage) : '', mono: true },
-    { label: '有无病理', value: ynText(d.hasPathology), mono: false },
     { label: '来源单位', value: str(d.sourceUnitName), mono: false },
     { label: '备注', value: str(d.remark), mono: false },
   ].filter(r => r.value !== '')
@@ -146,10 +145,6 @@ function genderText(value: unknown): string {
   return map[str(value)] || ''
 }
 
-function ynText(value: unknown): string {
-  const map: Record<string, string> = { Y: '有', N: '无' }
-  return map[str(value)] || ''
-}
 </script>
 
 <template>

@@ -64,6 +64,8 @@ class SampleVerifySegmentContractTest {
         Fake fake = new Fake();
         SampleVerifyBo bo = validBo();
         bo.setSubmitSegment(tissueSegment());
+        bo.setHasPathology(" Y ");
+        bo.setReceiveRemark("  收样后冷藏  ");
 
         fake.service().verifyAs(PENDING_TISSUE, bo, true, OPERATOR);
 
@@ -76,6 +78,7 @@ class SampleVerifySegmentContractTest {
         assertEquals("49", set.get("age"));
         assertEquals("male", set.get("gender"));
         assertEquals("Y", set.get("has_pathology"));
+        assertEquals("收样后冷藏", set.get("receive_remark"));
         assertEquals("核验时补的备注", set.get("remark"));
         assertEquals("移植猪", set.get("species"), "种属随送检段落库（CR-20261009-18）");
         assertEquals(9000009001L, set.get("source_unit_id"));
@@ -93,7 +96,7 @@ class SampleVerifySegmentContractTest {
         Fake fake = new Fake();
         fake.service().verifyAs(PENDING_TISSUE, validBo(), true, OPERATOR);
         Map<String, Object> set = setValues(fake.updates.get(0));
-        for (String col : List.of("tissue_type", "donor_name", "gender", "age", "hospital_no", "has_pathology",
+        for (String col : List.of("tissue_type", "donor_name", "gender", "age", "hospital_no", "has_pathology", "receive_remark",
             "remark", "source_unit_id", "source_unit_name", "organoid_type", "passage", "species")) {
             assertFalse(set.containsKey(col), "没带送检段却写了 " + col + "：" + set.keySet());
         }
@@ -162,6 +165,8 @@ class SampleVerifySegmentContractTest {
         bo.setAction("invalid");
         bo.setReason("住院号写错了，请核对后重提");
         bo.setInternalNo("T-should-not-land");
+        bo.setHasPathology("yes");
+        bo.setReceiveRemark("🧪".repeat(501));
         bo.setSubmitSegment(tissueSegment());
 
         fake.service().verifyAs(PENDING_TISSUE, bo, true, OPERATOR);
@@ -171,6 +176,8 @@ class SampleVerifySegmentContractTest {
         assertEquals("胆管组织（核验更正）", set.get("tissue_type"));
         assertFalse(set.containsKey("internal_no"), "判无效不写内部编号");
         assertFalse(set.containsKey("receive_date"));
+        assertFalse(set.containsKey("has_pathology"));
+        assertFalse(set.containsKey("receive_remark"));
     }
 
     @Test
@@ -184,6 +191,8 @@ class SampleVerifySegmentContractTest {
         seg.setOrganoidType("胃类器官（更正）");
         seg.setRemark("备注");
         seg.setDonorName("类器官没有这一列");
+        bo.setHasPathology("yes");
+        bo.setReceiveRemark("类器官收样备注");
         bo.setSubmitSegment(seg);
 
         fake.service().verifyAs(PENDING_ORGANOID, bo, true, OPERATOR);
@@ -193,6 +202,9 @@ class SampleVerifySegmentContractTest {
         assertNull(set.get("source_unit_id"));
         assertEquals("自填单位", set.get("source_unit_name"), "没选单位 → 名称去首尾空白");
         assertTrue(set.containsKey("tissue_type") && set.get("tissue_type") == null);
+        assertEquals("类器官收样备注", set.get("receive_remark"));
+        assertTrue(set.containsKey("has_pathology"));
+        assertNull(set.get("has_pathology"));
         assertFalse(set.containsKey("donor_name"), "类器官收样记录没有供体姓名这一列（REQ-SAMPLE-007）");
         assertTrue(set.containsKey("passage") && set.get("passage") == null, "送检段整段替换：没给代数 = 清空");
     }
@@ -252,6 +264,45 @@ class SampleVerifySegmentContractTest {
 
     // ── 夹具 ─────────────────────────────────────────────────────────────────
 
+    @Test
+    void validUsesTheSameOptionalWriteSemanticsAsIsFixed() {
+        Fake fake = new Fake();
+        SampleVerifyBo bo = validBo();
+        bo.setSubmitSegment(tissueSegment());
+        bo.setIsFixed(null);
+        fake.service().verifyAs(PENDING_TISSUE, bo, true, OPERATOR);
+        Map<String, Object> omitted = setValues(fake.updates.get(0));
+        assertEquals("胆管组织（核验更正）", omitted.get("tissue_type"));
+        for (String column : List.of("is_fixed", "has_pathology", "receive_remark")) {
+            assertFalse(omitted.containsKey(column), column);
+        }
+
+        bo.setIsFixed(" ");
+        bo.setHasPathology("");
+        bo.setReceiveRemark("　");
+        fake.service().verifyAs(PENDING_TISSUE, bo, true, OPERATOR);
+        Map<String, Object> cleared = setValues(fake.updates.get(1));
+        for (String column : List.of("is_fixed", "has_pathology", "receive_remark")) {
+            assertTrue(cleared.containsKey(column), column);
+            assertNull(cleared.get(column), column);
+        }
+    }
+
+    @Test
+    void invalidReceiveValuesRejectValidActionBeforeAnyWrite() {
+        Fake fake = new Fake();
+        SampleVerifyBo bo = validBo();
+        bo.setSubmitSegment(tissueSegment());
+        bo.setHasPathology("yes");
+        bo.setReceiveRemark("🧪".repeat(501));
+        ServiceException error = assertThrows(ServiceException.class,
+            () -> fake.service().verifyAs(PENDING_TISSUE, bo, true, OPERATOR));
+        assertEquals(400, error.getCode());
+        assertTrue(error.getMessage().contains("有无病理只能是"));
+        assertTrue(error.getMessage().contains("收样备注不能超过 500 字"));
+        assertTrue(fake.updates.isEmpty());
+    }
+
     private static SampleVerifyBo validBo() {
         SampleVerifyBo bo = new SampleVerifyBo();
         bo.setAction("valid");
@@ -272,7 +323,6 @@ class SampleVerifySegmentContractTest {
         seg.setAge("49");
         seg.setHospitalNo("ZY0000002X");
         seg.setTissueType("胆管组织（核验更正）");
-        seg.setHasPathology("Y");
         seg.setRemark("核验时补的备注");
         return seg;
     }

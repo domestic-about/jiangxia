@@ -63,13 +63,6 @@
                 <el-input v-model="form.species" maxlength="50" :placeholder="t('lqg.sample.entry.species')" clearable />
               </el-form-item>
             </el-col>
-            <el-col :span="12">
-              <!-- 操作人（CR-20261012-22）：从内部人员名单里选（做实验的人），操作人统计按它认人 -->
-              <el-form-item :label="t('lqg.sample.field.operatorName')" prop="operatorName">
-                <StaffSelect v-model:id="form.operatorId" v-model:name="form.operatorName" />
-              </el-form-item>
-            </el-col>
-
             <el-col v-if="isTissue" :span="12">
               <el-form-item :label="t('lqg.sample.field.tissueType')" prop="tissueType">
                 <el-input v-model="form.tissueType" maxlength="100" clearable />
@@ -95,12 +88,6 @@
                 <el-input v-model="form.hospitalNo" maxlength="50" clearable />
               </el-form-item>
             </el-col>
-            <el-col v-if="isTissue" :span="24">
-              <el-form-item :label="t('lqg.sample.field.hasPathology')" prop="hasPathology">
-                <SegButtons v-model="form.hasPathology" :options="flagOptions" />
-              </el-form-item>
-            </el-col>
-
             <el-col v-if="!isTissue" :span="12">
               <el-form-item :label="t('lqg.sample.field.organoidType')" prop="organoidType">
                 <el-input v-model="form.organoidType" maxlength="100" clearable />
@@ -165,6 +152,22 @@
             <el-col :span="24">
               <el-form-item :label="t('lqg.sample.field.hasViabilityReport')" prop="hasViabilityReport">
                 <SegButtons v-model="form.hasViabilityReport" :options="flagOptions" />
+              </el-form-item>
+            </el-col>
+            <el-col v-if="isTissue" :span="24">
+              <el-form-item :label="t('lqg.sample.field.hasPathology')" prop="hasPathology">
+                <SegButtons v-model="form.hasPathology" :options="flagOptions" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <!-- 操作人（CR-20261012-22）：从内部人员名单里选（做实验的人），操作人统计按它认人 -->
+              <el-form-item :label="t('lqg.sample.field.operatorName')" prop="operatorName">
+                <StaffSelect v-model:id="form.operatorId" v-model:name="form.operatorName" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="24">
+              <el-form-item :label="t('lqg.sample.field.receiveRemark')" prop="receiveRemark">
+                <el-input v-model="form.receiveRemark" type="textarea" :rows="2" />
               </el-form-item>
             </el-col>
             <el-col v-if="form.verifyStatus === 'invalid' || mode === 'edit'" :span="24">
@@ -318,6 +321,7 @@ const emptyForm = (): SampleForm & Partial<SampleVO> => ({
   operatorId: null,
   operatorName: null,
   remark: null,
+  receiveRemark: null,
   updateByName: null,
   updateTime: null
 });
@@ -394,6 +398,14 @@ const validateSpecies = (_rule: unknown, value: string | null | undefined, callb
   }
 };
 
+const validateReceiveRemark = (_rule: unknown, value: string | null | undefined, callback: (error?: Error) => void) => {
+  if (Array.from((value ?? '').trim()).length > 500) {
+    callback(new Error(t('lqg.sample.drawer.receiveRemarkTooLong')));
+  } else {
+    callback();
+  }
+};
+
 const rules = computed<ElFormRules>(() => ({
   sampleKind: [{ required: true, message: t('lqg.sample.drawer.kindRequired'), trigger: 'change' }],
   // required: true 只为了标签前的红星（Element 按它画星）；真正的判断在 validator 里
@@ -418,7 +430,8 @@ const rules = computed<ElFormRules>(() => ({
 
 const receiveRules = computed<ElFormRules>(() => ({
   receiveDate: [{ required: true, message: t('lqg.sample.drawer.receiveDateRequired'), trigger: 'change' }],
-  internalNo: [{ required: true, message: t('lqg.sample.drawer.numberRequired'), trigger: 'blur' }]
+  internalNo: [{ required: true, message: t('lqg.sample.drawer.numberRequired'), trigger: 'blur' }],
+  receiveRemark: [{ validator: validateReceiveRemark, trigger: 'blur' }]
 }));
 
 const invalidRules: ElFormRules = {
@@ -460,7 +473,7 @@ const open = async (row: SampleVO) => {
     const res = await getSample(row.id);
     const data = res.data as SampleVO;
     originalUnit = { sourceUnitId: data.sourceUnitId, sourceUnitName: data.sourceUnitName };
-    form.value = { ...emptyForm(), ...data };
+    form.value = { ...emptyForm(), ...data, receiveRemark: data.receiveRemark ?? null };
     hasChildren.value = false;
     // 核验合作单位提交的记录：操作人还没填过 → 默认当前登录人（可改；与小程序核验页同一个口径）
     if (mode.value === 'verify') {
@@ -502,7 +515,8 @@ const payload = (): SampleForm => {
     hasViabilityReport: f.hasViabilityReport ?? null,
     operatorId: f.operatorId ?? null,
     operatorName: f.operatorName ?? null,
-    remark: f.remark ?? null
+    remark: f.remark ?? null,
+    receiveRemark: (f.receiveRemark ?? '').trim() || null
   };
 };
 
@@ -564,26 +578,34 @@ const submitSegmentPayload = (): SampleSubmitSegment => {
     organoidType: isTissue.value ? null : f.organoidType ?? null,
     // ★ 代数属于送检段（整段替换）：核验时实验室改了就随核验一起落库；不带 = 清空，所以一定要带上
     passage: isTissue.value ? null : normalizePassage(f.passage),
-    hasPathology: isTissue.value ? f.hasPathology ?? null : null,
     remark: f.remark ?? null
   };
 };
 
 const verifyPayload = (action: 'valid' | 'invalid', reason?: string): SampleVerifyForm => {
+  const verification = {
+    action,
+    reason: reason ?? null,
+    // ★ FIX V02：送检段随核验一起保存（不带这个键，送检段的修改会被静默丢弃）
+    submitSegment: submitSegmentPayload()
+  };
+  if (action === 'invalid') {
+    return verification;
+  }
+
   const f = form.value;
   return {
-    action,
+    ...verification,
     receiveDate: f.receiveDate ?? null,
     internalNo: f.internalNo ?? null,
     isFixed: f.isFixed ?? null,
     processTime: f.processTime ?? null,
     hasQcSheet: f.hasQcSheet ?? null,
     hasViabilityReport: f.hasViabilityReport ?? null,
+    hasPathology: isTissue.value ? f.hasPathology ?? null : null,
     operatorId: f.operatorId ?? null,
     operatorName: f.operatorName ?? null,
-    reason: reason ?? null,
-    // ★ FIX V02：送检段随核验一起保存（不带这个键，送检段的修改会被静默丢弃）
-    submitSegment: submitSegmentPayload()
+    receiveRemark: (f.receiveRemark ?? '').trim() || null
   };
 };
 

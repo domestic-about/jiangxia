@@ -99,6 +99,7 @@ export default {
     hint: '切片染色',
     updateTime: '最后修改',
     remark: '备注',
+    receiveRemark: '收样备注',
     relation: '石蜡包埋 / 冻存',
     action: '操作'
   },
@@ -204,6 +205,7 @@ export default {
     required: '必填',
     numberRequired: '请填内部编号',
     receiveDateRequired: '请选收样日期',
+    receiveRemarkTooLong: '收样备注不能超过 500 字符',
     kindRequired: '请选样本类别',
     tissueRequired: '请填组织类型',
     organoidRequired: '请填类器官类型',
@@ -235,6 +237,7 @@ export default {
     hasViabilityReport: '细胞活率报告',
     operatorName: '操作人',
     remark: '备注',
+    receiveRemark: '收样备注',
     submitterName: '提交人',
     groupName: '组别',
     verifyStatus: '核验状态',
@@ -243,7 +246,7 @@ export default {
   },
 
   // ── 主体（核验的是外部送来的：组织样本走送检 + 收样，类器官按 CR-20260917-05 切字段） ──
-  verifyHintOrganoid: '外部送来的类器官收样：送检段只核来源单位、类器官类型、代数、备注；收样段填收样日期、内部编号、处理时间、细胞活率报告、操作人。',
+  verifyHintOrganoid: '外部送来的类器官收样：送检段只核来源单位、类器官类型、代数、备注；收样段填收样日期、内部编号、处理时间、细胞活率报告、操作人，收样备注选填。',
   verifyHintTissue: '外部送来的组织样本：收样日期与内部编号必填，内部编号全库唯一。',
   allSamples: '全部样本',
   loading: '加载中…'

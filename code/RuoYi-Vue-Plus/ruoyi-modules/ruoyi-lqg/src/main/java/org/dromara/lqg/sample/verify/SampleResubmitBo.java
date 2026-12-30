@@ -13,7 +13,7 @@ import java.io.Serial;
  *
  * <p>★ 只有**送检段**字段，没有核验段、也没有状态字段：
  * <ul>
- *   <li>{@code tissue}（样本记录信息表）：来源单位、供体姓名、性别、年龄、住院号、组织类型、有无病理、备注；</li>
+ *   <li>{@code tissue}（样本记录信息表）：来源单位、供体姓名、性别、年龄、住院号、组织类型、备注；</li>
  *   <li>{@code organoid}（类器官收样记录）：来源单位、类器官类型、代数、备注。</li>
  * </ul>
  * 另一类的类型列（{@code tissueType} / {@code organoidType} / {@code passage}）由 service 按样本自己的

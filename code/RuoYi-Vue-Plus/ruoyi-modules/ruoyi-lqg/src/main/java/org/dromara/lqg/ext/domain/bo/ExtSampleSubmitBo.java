@@ -11,7 +11,7 @@ import java.io.Serializable;
  *
  * <p>★ <b>只有送检段字段</b>（FLOW:F-SAMPLE-01.step1 的 {@code writes} 清单，
  * ticket §0 口径 4 点名的一条）：
- * 来源单位（id 或名称）、供体姓名、性别、年龄、住院号、组织类型、有无病理、备注。
+ * 来源单位（id 或名称）、供体姓名、性别、年龄、住院号、组织类型、备注。
  *
  * <p>★ <b>刻意不复用内部的 {@code SampleSubmitBo}</b>：那份带 {@code internalNo} /
  * {@code receiveDate} / {@code hasQcSheet} / {@code hasViabilityReport} / {@code operatorName}
@@ -26,7 +26,7 @@ import java.io.Serializable;
  * （{@code SubmitSegmentRules.submitViolations}，违规 {@code code=400} + 字段级提示），
  * 不用 Bean Validation 注解 —— 那条路走全局异常处理，业务码是 500。规则一览：
  * 来源单位（未选单位时名称必填，≤ 100 字）、供体姓名（必填，≤ 50 字）、组织类型（必填，≤ 100 字）、
- * 性别（male / female / unknown）、年龄（≤ 20 字）、住院号（≤ 50 字）、有无病理（Y / N）、备注（≤ 500 字）。
+ * 性别（male / female / unknown）、年龄（≤ 20 字）、住院号（≤ 50 字）、备注（≤ 500 字）。
  * {@code sourceUnitId} 只能是提交人在「我的 → 单位与组别」绑定的单位（FIX V01），其他单位请填名称。
  *
  * @author AUTH-EXT-001
@@ -61,9 +61,6 @@ public class ExtSampleSubmitBo implements Serializable {
 
     @Schema(description = "组织类型（必填，≤ 100 字）", requiredMode = Schema.RequiredMode.REQUIRED, maxLength = 100)
     private String tissueType;
-
-    @Schema(description = "有无病理", allowableValues = {"Y", "N"})
-    private String hasPathology;
 
     @Schema(description = "备注（≤ 500 字）", maxLength = 500)
     private String remark;

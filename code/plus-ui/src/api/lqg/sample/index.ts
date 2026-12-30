@@ -89,6 +89,7 @@ export interface SampleVO {
   /** 操作人账号 id（从内部人员名单里选，CR-20261012-22；历史手填的姓名没有它） */
   operatorId?: string | number | null;
   remark?: string | null;
+  receiveRemark?: string | null;
   createTime?: string | null;
   /** ★ null = 从未修改（不是「等于创建时间」） */
   updateTime?: string | null;
@@ -157,6 +158,7 @@ export interface SampleForm {
   /** 操作人账号 id（从内部人员名单里选，CR-20261012-22；历史手填的姓名没有它） */
   operatorId?: string | number | null;
   remark?: string | null;
+  receiveRemark?: string | null;
 }
 
 /**
@@ -179,7 +181,6 @@ export interface SampleSubmitSegment {
   organoidType?: string | null;
   /** 代数（类器官；核验时实验室能改，CR-20260924-10） */
   passage?: string | null;
-  hasPathology?: string | null;
   remark?: string | null;
 }
 
@@ -194,9 +195,11 @@ export interface SampleVerifyForm {
   processTime?: string | null;
   hasQcSheet?: string | null;
   hasViabilityReport?: string | null;
+  hasPathology?: string | null;
   operatorName?: string | null;
   /** 操作人账号 id（从内部人员名单里选，CR-20261012-22；历史手填的姓名没有它） */
   operatorId?: string | number | null;
+  receiveRemark?: string | null;
   /** action=invalid 必填 */
   reason?: string | null;
   /** 核验抽屉里的送检段（整段；与核验结论同一事务保存，FIX V02） */

@@ -128,7 +128,8 @@ const TEMPLATE: Record<SampleKind, SampleColumn[]> = {
     col('hasQcSheet', 'flag', { width: 100, align: 'center' }),
     col('hasViabilityReport', 'flag', { width: 125, align: 'center' }),
     col('operatorName', 'text', { width: 100, tooltip: true }),
-    col('remark', 'text', { minWidth: 120, tooltip: true })
+    col('remark', 'text', { minWidth: 120, tooltip: true }),
+    col('receiveRemark', 'text', { minWidth: 120, tooltip: true })
   ],
   // 类器官收样记录（7 列 → 去掉「内部编号」6 列；「来源单位」后插入「种属」（CR-20261009-18）、「类器官类型」后插入「代数」，甲方 2026-09-24 第 18 行）
   organoid: [
@@ -140,7 +141,8 @@ const TEMPLATE: Record<SampleKind, SampleColumn[]> = {
     col('processTime', 'text', { width: 165, tooltip: true }),
     col('hasViabilityReport', 'flag', { width: 125, align: 'center' }),
     col('operatorName', 'text', { width: 100, tooltip: true }),
-    col('remark', 'text', { minWidth: 120, tooltip: true })
+    col('remark', 'text', { minWidth: 120, tooltip: true }),
+    col('receiveRemark', 'text', { minWidth: 120, tooltip: true })
   ]
 };
 

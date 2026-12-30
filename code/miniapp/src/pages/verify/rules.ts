@@ -1,4 +1,5 @@
 import type { EmbedFormValue } from '@/api/embed'
+import { RECEIVE_REMARK_MAX, receiveRemarkProblem } from '@/api/sample'
 import { stainProblem } from '@/pages/embed/stain'
 import { SPECIES_MAX } from '@/utils/species'
 import { personIdOf } from '@/utils/staff'
@@ -40,7 +41,6 @@ export interface VerifySampleForm {
   tissueType: string
   organoidType: string
   passage: string
-  hasPathology: string
   remark: string
   receiveDate: string
   internalNo: string
@@ -48,7 +48,9 @@ export interface VerifySampleForm {
   processTime: string
   hasQcSheet: string
   hasViabilityReport: string
+  hasPathology: string
   operatorName: string
+  receiveRemark: string
   /** 操作人账号 id（从内部人员名单里选，CR-20261012-22）；与 operatorName 是一对，不是页面上单独的一格 */
   operatorId: string
 }
@@ -60,17 +62,16 @@ export type SampleFieldKey = Exclude<keyof VerifySampleForm, 'sourceUnitId' | 'o
  * 类器官的「代数」紧跟「类器官类型」（A 组口径）；两类的「种属」都紧跟「来源单位」（CR-20261009-18）。
  */
 export const SUBMIT_FIELDS: Record<SampleKind, SampleFieldKey[]> = {
-  tissue: ['sourceUnitName', 'species', 'donorName', 'gender', 'age', 'hospitalNo', 'tissueType', 'hasPathology', 'remark'],
+  tissue: ['sourceUnitName', 'species', 'donorName', 'gender', 'age', 'hospitalNo', 'tissueType', 'remark'],
   organoid: ['sourceUnitName', 'species', 'organoidType', 'passage', 'remark'],
 }
 
 /**
- * 收样信息（实验室判有效时填）。组织样本七项（模板 A）；类器官五项（模板 B：没有有无固定、质控表），
- * 与工作台抽屉的提示「收样段填收样日期、内部编号、处理时间、细胞活率报告、操作人」一致。
+ * 收样信息（实验室判有效时填），按样本类别分组。
  */
 export const RECEIVE_FIELDS: Record<SampleKind, SampleFieldKey[]> = {
-  tissue: ['receiveDate', 'internalNo', 'isFixed', 'processTime', 'hasQcSheet', 'hasViabilityReport', 'operatorName'],
-  organoid: ['receiveDate', 'internalNo', 'processTime', 'hasViabilityReport', 'operatorName'],
+  tissue: ['receiveDate', 'internalNo', 'isFixed', 'processTime', 'hasQcSheet', 'hasViabilityReport', 'hasPathology', 'operatorName', 'receiveRemark'],
+  organoid: ['receiveDate', 'internalNo', 'processTime', 'hasViabilityReport', 'operatorName', 'receiveRemark'],
 }
 
 /** 字段标签（逐字对甲方模板列名；代数是甲方 9-24 加的） */
@@ -84,7 +85,6 @@ export const SAMPLE_LABEL: Record<SampleFieldKey, string> = {
   tissueType: '组织类型',
   organoidType: '类器官类型',
   passage: '代数',
-  hasPathology: '有无病理',
   remark: '备注',
   receiveDate: '收样日期',
   internalNo: '内部编号',
@@ -92,7 +92,9 @@ export const SAMPLE_LABEL: Record<SampleFieldKey, string> = {
   processTime: '处理时间',
   hasQcSheet: '质控表',
   hasViabilityReport: '细胞活率报告',
+  hasPathology: '有无病理',
   operatorName: '操作人',
+  receiveRemark: '收样备注',
 }
 
 export type SampleControl = 'text' | 'date' | 'datetime' | 'select' | 'seg' | 'textarea'
@@ -108,6 +110,7 @@ const SAMPLE_CONTROL: Partial<Record<SampleFieldKey, SampleControl>> = {
   receiveDate: 'date',
   processTime: 'datetime',
   remark: 'textarea',
+  receiveRemark: 'textarea',
 }
 
 /** 字段的控件类型（没登记的按文本） */
@@ -128,6 +131,7 @@ const SAMPLE_MAXLENGTH: Partial<Record<SampleFieldKey, number>> = {
   remark: 500,
   internalNo: 64,
   operatorName: 50,
+  receiveRemark: RECEIVE_REMARK_MAX,
 }
 
 export function sampleMaxlength(key: SampleFieldKey): number | undefined {
@@ -177,7 +181,6 @@ export function toVerifySampleForm(detail: Record<string, unknown> | null | unde
     tissueType: str(d.tissueType),
     organoidType: str(d.organoidType),
     passage: str(d.passage),
-    hasPathology: str(d.hasPathology),
     remark: str(d.remark),
     receiveDate: str(d.receiveDate).slice(0, 10),
     internalNo: str(d.internalNo),
@@ -185,7 +188,9 @@ export function toVerifySampleForm(detail: Record<string, unknown> | null | unde
     processTime: str(d.processTime),
     hasQcSheet: str(d.hasQcSheet),
     hasViabilityReport: str(d.hasViabilityReport),
+    hasPathology: str(d.hasPathology),
     operatorName: str(d.operatorName) || me,
+    receiveRemark: str(d.receiveRemark),
     // 账号 id 跟着姓名走：记录上已有操作人就用它的（可能为空 = 历史手填），没有才默认当前登录人
     operatorId: str(d.operatorName) ? str(d.operatorId) : meId,
   }
@@ -249,7 +254,6 @@ export function submitSegmentOf(kind: SampleKind, now: VerifySampleForm, withPas
     seg.age = now.age.trim()
     seg.hospitalNo = now.hospitalNo.trim()
     seg.tissueType = now.tissueType.trim()
-    seg.hasPathology = now.hasPathology || null
   }
   seg.remark = now.remark.trim()
   return seg
@@ -278,6 +282,10 @@ export function sampleVerifyBody(
     RECEIVE_FIELDS[kind]
       .filter(key => key !== 'receiveDate' && key !== 'internalNo')
       .forEach((key) => {
+        if (key === 'hasPathology') {
+          body.hasPathology = now.hasPathology || null
+          return
+        }
         const value = key === 'processTime' ? now.processTime.replace('T', ' ') : now[key].trim()
         body[key] = value || null
       })
@@ -326,7 +334,7 @@ export function sampleProblem(kind: SampleKind, action: VerifyAction, now: Verif
     if (!now.internalNo.trim()) {
       return '请填内部编号'
     }
-    return ''
+    return receiveRemarkProblem(now.receiveRemark)
   }
   const text = reason.trim()
   if (!text) {

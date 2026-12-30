@@ -74,7 +74,6 @@ class SubmitSegmentRulesContractTest {
         s.setSourceUnitName("B 大学");
         s.setSpecies("鼠兔");
         s.setGender("bogus");          // 组织样本字段：类器官路径根本不落库，不报
-        s.setHasPathology("yes");
         assertEquals(List.of("类器官类型不能为空"), SubmitSegmentRules.submitViolations("organoid", s, Writer.EXTERNAL));
         s.setOrganoidType("肝类器官");
         assertTrue(SubmitSegmentRules.submitViolations("organoid", s, Writer.EXTERNAL).isEmpty());
@@ -83,16 +82,13 @@ class SubmitSegmentRulesContractTest {
     // ── 字典与长度 ───────────────────────────────────────────────────────────
 
     @Test
-    @DisplayName("④ 字典外的值（台账 #88 的复现：hasPathology='yes'）在进库之前就被认出来")
+    @DisplayName("④ 送检段性别必须使用字典值")
     void dictionaryValues() {
         SampleSubmitSegmentBo s = tissue("A 医院", "张三", "肝组织");
-        s.setHasPathology("yes");
         s.setGender("M");
         List<String> v = SubmitSegmentRules.submitViolations("tissue", s, Writer.EXTERNAL);
-        assertTrue(v.contains("有无病理只能是 Y（有）或 N（无）"), v.toString());
         assertTrue(v.contains("性别只能是 male（男）/ female（女）/ unknown（未知）"), v.toString());
 
-        s.setHasPathology("Y");
         s.setGender("unknown");
         assertTrue(SubmitSegmentRules.submitViolations("tissue", s, Writer.EXTERNAL).isEmpty());
     }
@@ -124,11 +120,16 @@ class SubmitSegmentRulesContractTest {
     }
 
     @Test
-    @DisplayName("⑥ 收样段：三个两态按钮只收 Y / N，操作人 ≤ 50 字，内部编号 ≤ 64 字；内部必填 = 内部编号 + 收样日期")
+    @DisplayName("⑥ 收样段校验两态字段及长度，收样备注按 Unicode 码点计数")
     void receiveSegment() {
-        List<String> v = SubmitSegmentRules.receiveViolations(repeat("T", 65), "有", "Y", "x", repeat("操", 51));
+        List<String> v = SubmitSegmentRules.receiveViolations("tissue", repeat("T", 65), "有", "Y", "x", "yes",
+            repeat("操", 51), "🧪".repeat(501));
         assertEquals(List.of("内部编号不能超过 64 字", "有无固定只能是 Y（有）或 N（无）",
-            "细胞活率报告只能是 Y（有）或 N（无）", "操作人不能超过 50 字"), v);
+            "细胞活率报告只能是 Y（有）或 N（无）", "有无病理只能是 Y（有）或 N（无）",
+            "操作人不能超过 50 字", "收样备注不能超过 500 字"), v);
+        String edge = "　" + "🧪".repeat(500) + "　";
+        assertTrue(SubmitSegmentRules.receiveViolations("tissue", "T-1", null, null, null, " N ", null, edge).isEmpty());
+        assertTrue(SubmitSegmentRules.receiveViolations("organoid", "O-1", null, null, null, "yes", null, edge).isEmpty());
         assertEquals(List.of("内部编号不能为空", "收样日期不能为空"), SubmitSegmentRules.receiveRequiredViolations(" ", null));
         assertTrue(SubmitSegmentRules.receiveRequiredViolations("T-1", java.time.LocalDate.now()).isEmpty());
     }

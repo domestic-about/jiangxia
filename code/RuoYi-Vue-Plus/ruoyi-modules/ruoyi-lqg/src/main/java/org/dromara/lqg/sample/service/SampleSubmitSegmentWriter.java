@@ -24,7 +24,7 @@ import org.springframework.stereotype.Component;
  * <p>★ 按样本<b>自己的</b>类别写（{@code SampleKindRules}）：
  * <ul>
  *   <li>两类都写：来源单位 id + 名称快照、种属（CR-20261009-18）、备注；</li>
- *   <li>组织样本：供体姓名（加密）、性别、年龄、住院号（加密）、组织类型、有无病理；类器官类型与代数置空
+ *   <li>组织样本：供体姓名（加密）、性别、年龄、住院号（加密）、组织类型；类器官类型与代数置空
  *       （组织样本没有代数：传了也写 NULL，不报错 —— 与「另一类的类型列传了不生效」同口径）；</li>
  *   <li>类器官：类器官类型、代数（CR-20260924-10，归一化成大写 P 开头）；组织类型置空。
  *       供体姓名等组织样本字段<b>不碰</b>（类器官收样记录没有这些列，REQ-SAMPLE-007）。</li>
@@ -96,8 +96,7 @@ public class SampleSubmitSegmentWriter {
                 .set(Sample::getDonorName, fieldCipher.encrypt(trimToNull(s.getDonorName())))
                 .set(Sample::getGender, trimToNull(s.getGender()))
                 .set(Sample::getAge, trimToNull(s.getAge()))
-                .set(Sample::getHospitalNo, fieldCipher.encrypt(trimToNull(s.getHospitalNo())))
-                .set(Sample::getHasPathology, trimToNull(s.getHasPathology()));
+                .set(Sample::getHospitalNo, fieldCipher.encrypt(trimToNull(s.getHospitalNo())));
         }
     }
 
@@ -123,7 +122,6 @@ public class SampleSubmitSegmentWriter {
             entity.setGender(trimToNull(s.getGender()));
             entity.setAge(trimToNull(s.getAge()));
             entity.setHospitalNo(fieldCipher.encrypt(trimToNull(s.getHospitalNo())));
-            entity.setHasPathology(trimToNull(s.getHasPathology()));
         }
     }
 

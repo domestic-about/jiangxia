@@ -1,15 +1,15 @@
 {
-  "_doc": "小程序核验页的表单规则（甲方 2026-09-24 测试问题记录表第 20 行：核验要小程序和工作台都能做；Kevin 定这次做，推翻 CR-20260917-05「小程序里不做核验」）。被测纯函数在 code/miniapp/src/pages/verify/rules.ts，后端规则是权威（SampleVerifyService + SubmitSegmentRules / EmbedVerifyService + EmbedFillRules），与工作台 SampleDrawer / EmbedDrawer 逐项对齐。★ 两个接口的「改过才提交」形状不同：样本的 submitSegment 是整段替换（没给的键写成空）——送检信息一项没改就不带 submitSegment；改了任一项就带整段、没改的项带原值（只带改过的键会把别的项清空，实测后端回「组织类型不能为空」）。石蜡包埋的 fill 是补丁——只带改过的键，一项没改就不带；判无效只收样本类型、类器官来源类型，改过的实验室补填项在原因面板里列出来（不静默丢）。代数 passage（A 组加的列）：详情里有这个键就当送检段的普通一项；详情里没有也没改就不发。sampleCases 的 detail = 详情接口返回（/mp/int/sample/{id}），edits = 用户在页面上改了什么，me = 当前登录人（操作人为空时的默认值）。embedCases 的 detail = /mp/int/embed/{id} 返回，sampleValid = 所挂样本是否已核验有效。 种属 species（CR-20261009-18）：送检段「来源单位」后一项，两个动作都必填（老记录没有种属的，核验时要补选）；整段里总带它。",
+  "_doc": "小程序核验页的表单规则（甲方 2026-09-24 测试问题记录表第 20 行：核验要小程序和工作台都能做；Kevin 定这次做，推翻 CR-20260917-05「小程序里不做核验」）。被测纯函数在 code/miniapp/src/pages/verify/rules.ts，后端规则是权威（SampleVerifyService + SubmitSegmentRules / EmbedVerifyService + EmbedFillRules），与工作台 SampleDrawer / EmbedDrawer 逐项对齐。★ 两个接口的「改过才提交」形状不同：样本的 submitSegment 是整段替换（没给的键写成空）——送检信息一项没改就不带 submitSegment；改了任一项就带整段、没改的项带原值（只带改过的键会把别的项清空，实测后端回「组织类型不能为空」）。石蜡包埋的 fill 是补丁——只带改过的键，一项没改就不带；判无效只收样本类型、类器官来源类型，改过的实验室补填项在原因面板里列出来（不静默丢）。代数 passage（A 组加的列）：详情里有这个键就当送检段的普通一项；详情里没有也没改就不发。sampleCases 的 detail = 详情接口返回（/mp/int/sample/{id}），edits = 用户在页面上改了什么，me = 当前登录人（操作人为空时的默认值）。embedCases 的 detail = /mp/int/embed/{id} 返回，sampleValid = 所挂样本是否已核验有效。 种属 species（CR-20261009-18）：送检段「来源单位」后一项，两个动作都必填（老记录没有种属的，核验时要补选）；整段里总带它。 CR-20261230-46：组织样本有无病理移入收样段；两类均可在判有效时填写收样备注（去首尾空白后最多 500 码点）。",
   "sampleFields": {
     "tissue": {
-      "submit": ["sourceUnitName", "species", "donorName", "gender", "age", "hospitalNo", "tissueType", "hasPathology", "remark"],
-      "receive": ["receiveDate", "internalNo", "isFixed", "processTime", "hasQcSheet", "hasViabilityReport", "operatorName"],
+      "submit": ["sourceUnitName", "species", "donorName", "gender", "age", "hospitalNo", "tissueType", "remark"],
+      "receive": ["receiveDate", "internalNo", "isFixed", "processTime", "hasQcSheet", "hasViabilityReport", "hasPathology", "operatorName", "receiveRemark"],
       "requiredValid": ["sourceUnitName", "species", "tissueType", "receiveDate", "internalNo"],
       "requiredInvalid": ["sourceUnitName", "species", "tissueType"]
     },
     "organoid": {
       "submit": ["sourceUnitName", "species", "organoidType", "passage", "remark"],
-      "receive": ["receiveDate", "internalNo", "processTime", "hasViabilityReport", "operatorName"],
+      "receive": ["receiveDate", "internalNo", "processTime", "hasViabilityReport", "operatorName", "receiveRemark"],
       "requiredValid": ["sourceUnitName", "species", "organoidType", "receiveDate", "internalNo"],
       "requiredInvalid": ["sourceUnitName", "species", "organoidType"]
     }
@@ -23,7 +23,7 @@
       "action": "valid",
       "reason": "",
       "expectProblem": "",
-      "expectBody": { "action": "valid", "receiveDate": "2026-09-24", "internalNo": "T-hli09", "isFixed": "Y", "processTime": null, "hasQcSheet": null, "hasViabilityReport": null, "operatorName": "李工" }
+      "expectBody": { "action": "valid", "receiveDate": "2026-09-24", "internalNo": "T-hli09", "isFixed": "Y", "processTime": null, "hasQcSheet": null, "hasViabilityReport": null, "hasPathology": "N", "operatorName": "李工", "receiveRemark": null }
     },
     {
       "name": "组织样本判有效、改了组织类型：带整段送检信息（没改的项带原值）",
@@ -33,7 +33,7 @@
       "action": "valid",
       "reason": "",
       "expectProblem": "",
-      "expectBody": { "action": "valid", "receiveDate": "2026-09-24", "internalNo": "T-hli09", "isFixed": null, "processTime": "2026-09-24 10:30:00", "hasQcSheet": null, "hasViabilityReport": null, "operatorName": "李工", "submitSegment": { "sourceUnitId": 9000009001, "sourceUnitName": "A 医院", "species": "人", "donorName": "测试供体乙", "gender": "female", "age": "48", "hospitalNo": "ZY0000002", "tissueType": "肝组织", "hasPathology": "N", "remark": "" } }
+      "expectBody": { "action": "valid", "receiveDate": "2026-09-24", "internalNo": "T-hli09", "isFixed": null, "processTime": "2026-09-24 10:30:00", "hasQcSheet": null, "hasViabilityReport": null, "hasPathology": "N", "operatorName": "李工", "receiveRemark": null, "submitSegment": { "sourceUnitId": 9000009001, "sourceUnitName": "A 医院", "species": "人", "donorName": "测试供体乙", "gender": "female", "age": "48", "hospitalNo": "ZY0000002", "tissueType": "肝组织", "remark": "" } }
     },
     {
       "name": "只多敲了空格不算改：不带 submitSegment",
@@ -53,7 +53,7 @@
       "action": "invalid",
       "reason": "单位填错了",
       "expectProblem": "",
-      "expectBody": { "action": "invalid", "reason": "单位填错了", "submitSegment": { "sourceUnitId": 9000009002, "sourceUnitName": "B 大学", "species": "人", "donorName": "测试供体庚", "gender": "male", "age": "52", "hospitalNo": "ZY0000007", "tissueType": "肝组织", "hasPathology": null, "remark": "急" } }
+      "expectBody": { "action": "invalid", "reason": "单位填错了", "submitSegment": { "sourceUnitId": 9000009002, "sourceUnitName": "B 大学", "species": "人", "donorName": "测试供体庚", "gender": "male", "age": "52", "hospitalNo": "ZY0000007", "tissueType": "肝组织", "remark": "急" } }
     },
     {
       "name": "类器官判无效、改了类器官类型；详情里没有代数这个键：整段里不带 passage",
@@ -73,7 +73,7 @@
       "action": "valid",
       "reason": "",
       "expectProblem": "",
-      "expectBody": { "action": "valid", "receiveDate": "2026-09-24", "internalNo": "T-oco09", "processTime": null, "hasViabilityReport": "Y", "operatorName": "王工", "submitSegment": { "sourceUnitId": 9000009002, "sourceUnitName": "B 大学", "species": "人", "organoidType": "肝类器官", "passage": "P2", "remark": "复核过" } }
+      "expectBody": { "action": "valid", "receiveDate": "2026-09-24", "internalNo": "T-oco09", "processTime": null, "hasViabilityReport": "Y", "operatorName": "王工", "receiveRemark": null, "submitSegment": { "sourceUnitId": 9000009002, "sourceUnitName": "B 大学", "species": "人", "organoidType": "肝类器官", "passage": "P2", "remark": "复核过" } }
     },
     {
       "name": "类器官：详情里没有代数、实验室这次填了 p3 → 规范成 P3 并带上",
@@ -83,7 +83,7 @@
       "action": "valid",
       "reason": "",
       "expectProblem": "",
-      "expectBody": { "action": "valid", "receiveDate": "2026-09-24", "internalNo": "T-oco09", "processTime": null, "hasViabilityReport": null, "operatorName": "李工", "submitSegment": { "sourceUnitId": 9000009002, "sourceUnitName": "B 大学", "species": "人", "organoidType": "肝类器官", "passage": "P3", "remark": "" } }
+      "expectBody": { "action": "valid", "receiveDate": "2026-09-24", "internalNo": "T-oco09", "processTime": null, "hasViabilityReport": null, "operatorName": "李工", "receiveRemark": null, "submitSegment": { "sourceUnitId": 9000009002, "sourceUnitName": "B 大学", "species": "人", "organoidType": "肝类器官", "passage": "P3", "remark": "" } }
     },
     {
       "name": "判有效没选收样日期：拦下",
@@ -174,7 +174,7 @@
       "action": "valid",
       "reason": "",
       "expectProblem": "",
-      "expectBody": { "action": "valid", "receiveDate": "2026-09-24", "internalNo": "T-oco09", "processTime": null, "hasViabilityReport": null, "operatorName": "李工", "submitSegment": { "sourceUnitId": 9000009002, "sourceUnitName": "B 大学", "species": "鼠兔", "organoidType": "肝类器官", "remark": "" } }
+      "expectBody": { "action": "valid", "receiveDate": "2026-09-24", "internalNo": "T-oco09", "processTime": null, "hasViabilityReport": null, "operatorName": "李工", "receiveRemark": null, "submitSegment": { "sourceUnitId": 9000009002, "sourceUnitName": "B 大学", "species": "鼠兔", "organoidType": "肝类器官", "remark": "" } }
     },
     {
       "name": "种属手填字典外的值（食蟹猴）：照收",
@@ -184,7 +184,47 @@
       "action": "invalid",
       "reason": "种属填错了",
       "expectProblem": "",
-      "expectBody": { "action": "invalid", "reason": "种属填错了", "submitSegment": { "sourceUnitId": 9000009001, "sourceUnitName": "A 医院", "species": "食蟹猴", "donorName": "测试供体乙", "gender": "female", "age": "48", "hospitalNo": "ZY0000002", "tissueType": "胆管组织", "hasPathology": "N", "remark": "" } }
+      "expectBody": { "action": "invalid", "reason": "种属填错了", "submitSegment": { "sourceUnitId": 9000009001, "sourceUnitName": "A 医院", "species": "食蟹猴", "donorName": "测试供体乙", "gender": "female", "age": "48", "hospitalNo": "ZY0000002", "tissueType": "胆管组织", "remark": "" } }
+    },
+    {
+      "name": "组织样本判有效、修改有无病理和收样备注：只写顶层收样信息",
+      "detail": { "id": 9000001002, "sampleKind": "tissue", "verifyStatus": "pending", "sourceUnitId": 9000009001, "sourceUnitName": "A 医院", "species": "人", "donorName": "测试供体乙", "gender": "female", "age": "48", "hospitalNo": "ZY0000002", "tissueType": "胆管组织", "hasPathology": "N", "remark": null, "receiveDate": null, "internalNo": null, "operatorName": null, "receiveRemark": "旧收样备注" },
+      "me": "李工",
+      "edits": { "receiveDate": "2026-09-24", "internalNo": " T-hli09 ", "isFixed": "Y", "hasPathology": "Y", "receiveRemark": "  冷链完好  " },
+      "action": "valid",
+      "reason": "",
+      "expectProblem": "",
+      "expectBody": { "action": "valid", "receiveDate": "2026-09-24", "internalNo": "T-hli09", "isFixed": "Y", "processTime": null, "hasQcSheet": null, "hasViabilityReport": null, "hasPathology": "Y", "operatorName": "李工", "receiveRemark": "冷链完好" }
+    },
+    {
+      "name": "类器官判有效：分别写送检备注与收样备注",
+      "detail": { "id": 9000001011, "sampleKind": "organoid", "verifyStatus": "pending", "sourceUnitId": 9000009002, "sourceUnitName": "B 大学", "species": "人", "organoidType": "肝类器官", "passage": "P2", "remark": null, "operatorName": "王工" },
+      "me": "李工",
+      "edits": { "remark": "复核过", "receiveDate": "2026-09-24", "internalNo": "T-oco09", "hasViabilityReport": "Y", "receiveRemark": "  冻存前复核  " },
+      "action": "valid",
+      "reason": "",
+      "expectProblem": "",
+      "expectBody": { "action": "valid", "receiveDate": "2026-09-24", "internalNo": "T-oco09", "processTime": null, "hasViabilityReport": "Y", "operatorName": "王工", "receiveRemark": "冻存前复核", "submitSegment": { "sourceUnitId": 9000009002, "sourceUnitName": "B 大学", "species": "人", "organoidType": "肝类器官", "passage": "P2", "remark": "复核过" } }
+    },
+    {
+      "name": "判无效：送检备注随原因保存，有无病理和收样备注均不提交",
+      "detail": { "id": 9000001002, "sampleKind": "tissue", "verifyStatus": "pending", "sourceUnitId": 9000009001, "sourceUnitName": "A 医院", "species": "人", "donorName": "测试供体乙", "gender": "female", "age": "48", "hospitalNo": "ZY0000002", "tissueType": "胆管组织", "hasPathology": "N", "remark": null, "receiveDate": null, "internalNo": null, "operatorName": null },
+      "me": "李工",
+      "edits": { "hasPathology": "Y", "receiveRemark": "不保存", "remark": "送检补充" },
+      "action": "invalid",
+      "reason": "需要重提",
+      "expectProblem": "",
+      "expectBody": { "action": "invalid", "reason": "需要重提", "submitSegment": { "sourceUnitId": 9000009001, "sourceUnitName": "A 医院", "species": "人", "donorName": "测试供体乙", "gender": "female", "age": "48", "hospitalNo": "ZY0000002", "tissueType": "胆管组织", "remark": "送检补充" } }
+    },
+    {
+      "name": "判有效：收样备注超过 500 个 Unicode 码点时拦下",
+      "detail": { "id": 9000001011, "sampleKind": "organoid", "verifyStatus": "pending", "sourceUnitId": 9000009002, "sourceUnitName": "B 大学", "species": "人", "organoidType": "肝类器官", "passage": "P2", "remark": null, "operatorName": "王工" },
+      "me": "李工",
+      "edits": { "remark": "复核过", "receiveDate": "2026-09-24", "internalNo": "T-oco09", "hasViabilityReport": "Y", "receiveRemark": "🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪" },
+      "action": "valid",
+      "reason": "",
+      "expectProblem": "收样备注不能超过 500 字",
+      "expectBody": null
     }
   ],
   "embedCases": [

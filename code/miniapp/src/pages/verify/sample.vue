@@ -11,6 +11,7 @@ import ReasonSheet from '@/components/lqg/ReasonSheet.vue'
 import SegButtons from '@/components/lqg/SegButtons.vue'
 import StaffSheet from '@/components/lqg/StaffSheet.vue'
 import StatusChip from '@/components/lqg/StatusChip.vue'
+import ReceiveRemarkField from '@/pages/sample/components/ReceiveRemarkField.vue'
 import { useUserStore } from '@/store/user'
 import { normalizeIdentity } from '@/types/identity'
 import { sourceUnitIdFor } from '@/api/sample'
@@ -325,25 +326,32 @@ function openInvalid() {
           <text class="lqg-gl__x">判为有效时填</text>
         </view>
         <view class="vs__group">
-          <FieldRow
-            v-for="key in receiveKeys"
-            :key="key"
-            :label="SAMPLE_LABEL[key]"
-            :control="sampleControl(key)"
-            :required="sampleRequired(kind, key)" marker-side="after"
-            :mono="key === 'internalNo'"
-            :maxlength="sampleMaxlength(key)"
-            :model-value="fieldValue(key)"
-            @update:model-value="(v: string) => setField(key, v)"
-            @pick="onPick(key)"
-          >
-            <SegButtons
-              v-if="sampleControl(key) === 'seg'"
-              :options="optionsFor(key)"
+          <template v-for="key in receiveKeys" :key="key">
+            <ReceiveRemarkField
+              v-if="key === 'receiveRemark'"
+              :label="SAMPLE_LABEL[key]"
+              :model-value="form.receiveRemark"
+              @update:model-value="(v: string) => setField('receiveRemark', v)"
+            />
+            <FieldRow
+              v-else
+              :label="SAMPLE_LABEL[key]"
+              :control="sampleControl(key)"
+              :required="sampleRequired(kind, key)" marker-side="after"
+              :mono="key === 'internalNo'"
+              :maxlength="sampleMaxlength(key)"
               :model-value="fieldValue(key)"
               @update:model-value="(v: string) => setField(key, v)"
-            />
-          </FieldRow>
+              @pick="onPick(key)"
+            >
+              <SegButtons
+                v-if="sampleControl(key) === 'seg'"
+                :options="optionsFor(key)"
+                :model-value="fieldValue(key)"
+                @update:model-value="(v: string) => setField(key, v)"
+              />
+            </FieldRow>
+          </template>
         </view>
 
         <view class="lqg-bar-spacer" />

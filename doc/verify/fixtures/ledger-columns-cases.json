@@ -1,5 +1,5 @@
 {
-  "_doc": "SAMPLE-MP-002 的验收用例（小程序内部表格页，CR-20260917-04）。被测函数：ledgerColumns(sheet) → { frozen: {key, label}, columns: [{key, label}] }。规则：冻结列 = frozen；其余列 = 模板第 1 行（template，由脚本从甲方 xlsx 原件读出、accept 里再逐字 diff 一次）去掉冻结列后按原顺序，把 inserted（没有这个键 = 空）里的每一列插到它的 after 列后面，再追加 extra。spec 只比 label：frozen.label === frozen、columns.map(c => c.label) 深相等 expect。改模板列只能改模板原件，不能改这里迁就代码；甲方自己要求加、模板原件里没有的列只能进 inserted（插在模板列中间）或 extra（追加在最后），并写明 source（extra 里的「传代周期」见 CR-20261031-24；「种属」见 CR-20261009-18：冻存的追加列只挂在模板 9 列之后）。",
+  "_doc": "SAMPLE-MP-002 的验收用例（小程序内部表格页，CR-20260917-04）。被测函数：ledgerColumns(sheet) → { frozen: {key, label}, columns: [{key, label}] }。规则：冻结列 = frozen；其余列 = 模板第 1 行（template，由脚本从甲方 xlsx 原件读出、accept 里再逐字 diff 一次）去掉冻结列后按原顺序，把 inserted（没有这个键 = 空）里的每一列插到它的 after 列后面，再追加 extra。spec 只比 label：frozen.label === frozen、columns.map(c => c.label) 深相等 expect。改模板列只能改模板原件，不能改这里迁就代码；甲方自己要求加、模板原件里没有的列只能进 inserted（依次插在模板列或先前插入的列后）或 extra（追加在最后），并写明 source（extra 里的「传代周期」见 CR-20261031-24；「种属」见 CR-20261009-18：冻存的追加列只挂在模板 9 列之后）。",
   "sheets": {
     "tissue": {
       "templateFile": "_input/templates/样本记录信息表模板.xlsx",
@@ -25,6 +25,11 @@
           "label": "种属",
           "after": "来源单位",
           "source": "甲方 2026-10-09 微信语音（CR-20261009-18）：样本记录信息表、类器官收样记录、石蜡包埋送样记录、-80 冻存、样本质控表都要加「种属」（人、鼠兔、移植猪、鸡，还可以添加其他的）；模板原件里没有这一列，所以不进 template"
+        },
+        {
+          "label": "收样备注",
+          "after": "备注",
+          "source": "CR-20261230-46：组织样本与类器官在备注后新增收样备注"
         }
       ],
       "extra": [
@@ -45,6 +50,7 @@
         "细胞活率报告",
         "操作人",
         "备注",
+        "收样备注",
         "切片染色"
       ]
     },
@@ -75,6 +81,11 @@
           "label": "备注",
           "after": "操作人",
           "source": "CR-20261117-33：类器官收样记录补充备注"
+        },
+        {
+          "label": "收样备注",
+          "after": "备注",
+          "source": "CR-20261230-46：组织样本与类器官在备注后新增收样备注"
         }
       ],
       "extra": [
@@ -90,6 +101,7 @@
         "细胞活率报告",
         "操作人",
         "备注",
+        "收样备注",
         "切片染色"
       ]
     },

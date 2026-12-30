@@ -5,8 +5,10 @@ import {
   createExtSample,
   createIntSample,
   emptyForm,
+  externalSamplePayload,
   fetchExtSampleDetail,
   fetchIntSampleDetail,
+  receiveRemarkProblem,
   sourceUnitIdFor,
   toFormValue,
   updateExtSample,
@@ -31,6 +33,7 @@ import { intakeKinds, switchIntakeKind } from '@/utils/sample-entry'
 import type { PersonValue } from '@/utils/staff'
 import { defaultPerson, fetchStaffOptions, personIdOf } from '@/utils/staff'
 import WdDatetimePicker from 'wot-design-uni/components/wd-datetime-picker/wd-datetime-picker.vue'
+import ReceiveRemarkField from './components/ReceiveRemarkField.vue'
 import type { FieldSpec, FormFieldKey, FormMode } from './layout'
 import { useLeaveGuard } from '@/utils/leaveGuard'
 import {
@@ -440,18 +443,7 @@ function formatMs(ms: number, type: 'date' | 'datetime'): string {
 /** 提交体：送检段 + 收样段（内部 PUT 收部分字段，整份带回去最稳） */
 function payload(): Record<string, unknown> {
   const f = form.value
-  const body: Record<string, unknown> = {
-    sourceUnitId: currentUnitId(),
-    sourceUnitName: f.sourceUnitName.trim(),
-    species: f.species.trim(),
-    donorName: f.donorName,
-    gender: f.gender,
-    age: f.age,
-    hospitalNo: f.hospitalNo,
-    tissueType: f.tissueType,
-    hasPathology: f.hasPathology,
-    remark: f.remark,
-  }
+  const body = externalSamplePayload(f, currentUnitId())
   // ★ `sampleKind` 只在**新增**时带（issue #105）：它是这条记录的**类目身份**
   //   （`FIELD:t_lqg_sample.sample_kind`），由入口定下、创建时写死，不是可改字段。
   //   修改模式再发它 = 一条别的类别的记录被点错行保存后静默改判（后端同口径 400 兜底）。
@@ -465,8 +457,10 @@ function payload(): Record<string, unknown> {
     body.processTime = f.processTime ? f.processTime.replace('T', ' ') : null
     body.hasQcSheet = f.hasQcSheet
     body.hasViabilityReport = f.hasViabilityReport
+    body.hasPathology = f.hasPathology || null
     body.operatorName = f.operatorName
     body.operatorId = personIdOf(f.operatorId)
+    body.receiveRemark = f.receiveRemark.trim() || null
   }
   return body
 }
@@ -504,6 +498,11 @@ async function submit() {
   }
   if (isInternal.value && !form.value.internalNo.trim()) {
     uni.showToast({ title: '内部编号必填', icon: 'none' })
+    return
+  }
+  const receiveRemarkError = isInternal.value ? receiveRemarkProblem(form.value.receiveRemark) : ''
+  if (receiveRemarkError) {
+    uni.showToast({ title: receiveRemarkError, icon: 'none' })
     return
   }
   saving.value = true
@@ -650,28 +649,36 @@ function addCryo() {
       <template v-if="showReceive">
         <view class="lqg-gl">收样信息</view>
         <view class="form__group">
-          <FieldRow
-            v-for="spec in receiveSpecs"
-            :key="spec.key"
-            :label="spec.label"
-            :control="spec.control"
-            :readonly="!spec.editable"
-            :required="isRequired(spec.key)" marker-side="after"
-            :mono="spec.key === 'internalNo'"
-            :maxlength="fieldMaxlength(spec.key)"
-            :model-value="fieldValue(spec.key)"
-            :ocr-mark="ocrMarks.has(spec.key)"
-            @update:model-value="(v: string) => setField(spec.key, v)"
-            @pick="onPick(spec.key)"
-          >
-            <SegButtons
-              v-if="spec.control === 'seg'"
-              :options="ynOptions"
-              :model-value="fieldValue(spec.key)"
-              :disabled="!spec.editable"
-              @update:model-value="(v: string) => setField(spec.key, v)"
+          <template v-for="spec in receiveSpecs" :key="spec.key">
+            <ReceiveRemarkField
+              v-if="spec.key === 'receiveRemark'"
+              :label="spec.label"
+              :readonly="!spec.editable"
+              :model-value="form.receiveRemark"
+              @update:model-value="(v: string) => setField('receiveRemark', v)"
             />
-          </FieldRow>
+            <FieldRow
+              v-else
+              :label="spec.label"
+              :control="spec.control"
+              :readonly="!spec.editable"
+              :required="isRequired(spec.key)" marker-side="after"
+              :mono="spec.key === 'internalNo'"
+              :maxlength="fieldMaxlength(spec.key)"
+              :model-value="fieldValue(spec.key)"
+              :ocr-mark="ocrMarks.has(spec.key)"
+              @update:model-value="(v: string) => setField(spec.key, v)"
+              @pick="onPick(spec.key)"
+            >
+              <SegButtons
+                v-if="spec.control === 'seg'"
+                :options="ynOptions"
+                :model-value="fieldValue(spec.key)"
+                :disabled="!spec.editable"
+                @update:model-value="(v: string) => setField(spec.key, v)"
+              />
+            </FieldRow>
+          </template>
         </view>
       </template>
 

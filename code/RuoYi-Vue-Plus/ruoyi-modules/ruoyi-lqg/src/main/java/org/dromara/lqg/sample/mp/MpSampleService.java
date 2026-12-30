@@ -258,6 +258,7 @@ public class MpSampleService {
             merged.setOperatorName(exists.getOperatorName());
         }
         merged.setRemark(pick(patch, "remark", p.getRemark(), exists.getRemark()));
+        merged.setReceiveRemark(pick(patch, "receiveRemark", p.getReceiveRemark(), exists.getReceiveRemark()));
         return merged;
     }
 

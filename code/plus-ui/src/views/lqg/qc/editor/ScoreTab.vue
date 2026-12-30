@@ -24,6 +24,9 @@
       @update:model-value="(value) => (levels[row.key] = value)"
     />
 
+    <!-- 评分说明备注（与模板页脚固定注释一致，位于第四项与合计之间） -->
+    <div class="lqg-score-tab__note">{{ t('lqg.qc.score.note') }}</div>
+
     <!-- 合计 = 四项之和；任一项没选 → 空 -->
     <div class="lqg-score-tab__total">
       <span class="lqg-score-tab__total-label">{{ t('lqg.qc.score.total') }}</span>
@@ -226,6 +229,15 @@ defineExpose({ save, isDirty: () => dirty.value, syncFromDoc, summary });
   }
   .lqg-score-tab__colhead-score {
     text-align: right;
+  }
+  .lqg-score-tab__note {
+    margin-top: 10px;
+    padding: 8px 10px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--lqg-ink-2);
+    background: var(--lqg-bg-subtle, #f6f8f9);
+    border-radius: 6px;
   }
   .lqg-score-tab__total {
     display: flex;

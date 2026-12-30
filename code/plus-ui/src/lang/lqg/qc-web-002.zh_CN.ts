@@ -33,6 +33,7 @@ export default {
     points: '{n} 分',
     total: '合计',
     totalPending: '四项都选了才出合计',
+    note: '注：类器官质量评分≤50表示类器官质量偏差，药敏实验失败风险较大；50~75表示类器官质量中等；≥75表示类器官质量良好。',
     immediateHint: '选好档位后分值与合计会立即显示；保存后以系统按评分标准算出的分值为准。',
     persisted: '已保存的分值：{items}，合计 {total}',
     persistedEmpty: '已保存的分值：合计 —（还有项没选）',

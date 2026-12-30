@@ -2,6 +2,7 @@ package org.dromara.lqg.sys.export;
 
 import cn.dev33.satoken.annotation.SaCheckRole;
 import jakarta.servlet.http.HttpServletResponse;
+import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.lqg.cryo.batch.domain.bo.CryoQueryBo;
 import org.dromara.lqg.cryo.export.CryoExportService;
@@ -12,16 +13,21 @@ import org.dromara.lqg.embed.export.EmbedExportService;
 import org.dromara.lqg.embed.service.EmbedDictService;
 import org.dromara.lqg.embed.service.EmbedQueryService;
 import org.dromara.lqg.sample.domain.bo.SampleQueryBo;
+import org.dromara.lqg.sample.domain.vo.SampleVo;
 import org.dromara.lqg.sample.export.SampleExportService;
 import org.dromara.lqg.sample.export.SampleOrganoidExportVo;
 import org.dromara.lqg.sample.export.SampleTissueExportVo;
+import org.dromara.lqg.sample.service.SampleQueryService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.mock.web.MockHttpServletResponse;
 
+import java.io.ByteArrayInputStream;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -328,13 +334,47 @@ class MpExportContractTest {
         assertEquals(List.of("lqg_internal"), List.of(role.value()));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"tissue", "organoid"})
+    void miniProgramWorkbooksIncludeReceiveRemark(String kind) throws Exception {
+        SampleVo row = new SampleVo();
+        row.setRemark("小程序导出送检备注");
+        row.setReceiveRemark("小程序导出收样备注");
+        SampleQueryService query = new SampleQueryService(null, null, null, null, null, null) {
+            @Override
+            public List<SampleVo> exportRows(SampleQueryBo filter) {
+                assertEquals(kind, filter.getSampleKind());
+                return List.of(row);
+            }
+        };
+        var controller = new MpExportController(new SysExportService(new SampleExportService(query), null, null));
+        var response = new MockHttpServletResponse();
+        boolean tissue = "tissue".equals(kind);
+        if (tissue) {
+            controller.tissue(null, response);
+        } else {
+            controller.organoid(null, response);
+        }
+
+        try (var book = WorkbookFactory.create(new ByteArrayInputStream(response.getContentAsByteArray()))) {
+            var sheet = book.getSheetAt(0);
+            int index = tissue ? 15 : 10;
+            var header = sheet.getRow(0);
+            assertEquals(index + 1, header.getLastCellNum());
+            assertEquals("备注", header.getCell(index - 1).getStringCellValue());
+            assertEquals("收样备注", header.getCell(index).getStringCellValue());
+            assertEquals(row.getRemark(), sheet.getRow(1).getCell(index - 1).getStringCellValue());
+            assertEquals(row.getReceiveRemark(), sheet.getRow(1).getCell(index).getStringCellValue());
+        }
+    }
+
     /** 单测里也留一条：两张样本导出视图都还在上游（本票只做分派）。 */
     @Test
     @DisplayName("两张样本导出视图仍在上游 SampleExportService（本包只有分派）")
     void sampleViewsComeFromUpstream() {
-        // 组织样本 = 模板 14 列 + 插入的「种属」（CR-20261009-18）
+        // 组织样本 = 模板 14 列 + 种属、收样备注（CR-20261009-18）
         assertEquals(14 + SampleExportService.TISSUE_INSERTED_AFTER.size(), SampleExportService.tissueHeaderIndex().size());
-        // 类器官 = 模板 7 列 + 插入的「种属」「代数」（CR-20261009-18 / CR-20260924-10；列名只在上游 SampleExportService 手上）
+        // 类器官 = 模板 7 列 + 种属、代数、备注、收样备注（CR-20261009-18 / CR-20260924-10；列名只在上游 SampleExportService 手上）
         assertEquals(7 + SampleExportService.ORGANOID_INSERTED_AFTER.size(), SampleExportService.organoidHeaderIndex().size());
         assertEquals(String.class, fieldType(SampleTissueExportVo.class, "donorName"));
         assertEquals(String.class, fieldType(SampleOrganoidExportVo.class, "organoidType"));

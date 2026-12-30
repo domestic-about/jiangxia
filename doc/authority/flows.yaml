@@ -142,7 +142,7 @@ records:
           返回值只能是 Ext*Vo。白名单：送检单号、送检段字段、核验状态与无效原因、提交人姓名与「是否本人」标记、石蜡块编号与包埋各工序时间 / 染色 / marker、
           石蜡包埋的操作人与包埋人（CR-20260918-07 起对外可见）、已完成文档的元信息（含已完成评分表的合计分）。
           不含：冻存人、冻存的一切、核验人、其他提交人的手机号；内部编号默认也不含，只有系统参数 lqg.ext.show-internal-no=true 时才填（CR-20260918-07 起该参数是若依 sys_config，运行时可改）。
-          类器官样本的代数（passage）是外部自己填的送检段字段，属于白名单（CR-20260924-10）。
+          类器官样本的代数（passage）属于送检白名单（CR-20260924-10）；样本的有无病理与收样备注属于内部收样信息（CR-20261230-46）。
           同一个开关也决定外部版质控文档里「内部编号」一格印不印（CR-20260924-10，甲方 2026-09-24 第 23 行；判据在 FLOW:F-DOC-01.step2、F-DOC-02.step3）。
         produces: 外部拿到的 JSON 里没有上述字段的键
       - id: FLOW:F-EXT-01.step4
@@ -229,9 +229,9 @@ records:
         label: 外部填写送检信息
         actor: 外部人员(mp)
         action: >-
-          首页点「样本记录信息表」进填写页：填送检段（来源单位、供体姓名、性别、年龄、住院号、组织类型、有无病理、备注），可先拍照识别预填；提交。
-          2026-09-17 晚起外部也能点「类器官收样记录」：填来源单位、类器官类型、代数（选填，形如 P3；2026-09-24 加，CR-20260924-10）、备注后提交（sample_kind=organoid，同样待核验，CR-20260917-05）
-        writes: [FIELD:t_lqg_sample.submit_no, FIELD:t_lqg_sample.sample_kind, FIELD:t_lqg_sample.submit_source, FIELD:t_lqg_sample.submitter_id, FIELD:t_lqg_sample.source_unit_id, FIELD:t_lqg_sample.source_unit_name, FIELD:t_lqg_sample.species, FIELD:t_lqg_sample.donor_name, FIELD:t_lqg_sample.gender, FIELD:t_lqg_sample.age, FIELD:t_lqg_sample.hospital_no, FIELD:t_lqg_sample.tissue_type, FIELD:t_lqg_sample.organoid_type, FIELD:t_lqg_sample.passage, FIELD:t_lqg_sample.has_pathology, FIELD:t_lqg_sample.remark]
+          首页点「样本记录信息表」进填写页：填送检段（来源单位、种属、供体姓名、性别、年龄、住院号、组织类型、备注），可先拍照识别预填；提交。
+          2026-09-17 晚起外部也能点「类器官收样记录」：填来源单位、种属、类器官类型、代数（选填，形如 P3；2026-09-24 加，CR-20260924-10）、备注后提交（sample_kind=organoid，同样待核验，CR-20260917-05）
+        writes: [FIELD:t_lqg_sample.submit_no, FIELD:t_lqg_sample.sample_kind, FIELD:t_lqg_sample.submit_source, FIELD:t_lqg_sample.submitter_id, FIELD:t_lqg_sample.source_unit_id, FIELD:t_lqg_sample.source_unit_name, FIELD:t_lqg_sample.species, FIELD:t_lqg_sample.donor_name, FIELD:t_lqg_sample.gender, FIELD:t_lqg_sample.age, FIELD:t_lqg_sample.hospital_no, FIELD:t_lqg_sample.tissue_type, FIELD:t_lqg_sample.organoid_type, FIELD:t_lqg_sample.passage, FIELD:t_lqg_sample.remark]
         produces: 样本 verify_status=pending、submit_source=external、sample_kind=tissue 或 organoid，生成送检单号；收样段全空
       - id: FLOW:F-SAMPLE-01.step2
         label: 实时进入样本表
@@ -245,18 +245,19 @@ records:
         label: 实验室核验
         actor: 内部人员(mp/admin)
         action: >-
-          判有效：必须同时填收样日期与内部编号（内部编号全库唯一），可一并填有无固定、处理时间、质控表、细胞活率报告、操作人。
+          判有效：必须同时填收样日期与内部编号（内部编号全库唯一）。收样段包含处理时间、细胞活率报告、操作人和收样备注，组织样本另含有无固定、质控表和有无病理。
+          有无病理与收样备注在请求顶层填写，省略或传 null 保留原值，传空白清空。收样备注去首尾空白后最多 500 个 Unicode 码点（CR-20261230-46）。
           判无效：必须写原因。
           核验时可一并修改送检段（类器官的送检段含代数，CR-20260924-10），与核验结论同一次保存，校验规则与样本修改相同，校验不过则库里不变；判无效时送检段照存、收样段不落库；
           来源单位可改选正式单位，把只填了单位名的外部样本归口（CR-20260923-09）。
           2026-09-24 起小程序也能核验（CR-20260924-10，甲方第 20 行）：内部人员从首页「待处理」或内部管理表格点待核验的那一条进核验页，
           调同一个 PUT /lqg/sample/{id}/verify、同一份规则；送检段是整段替换，所以小程序里送检信息一项没改就不带 submitSegment，改了就带整段。改判仍只在工作台。
-        writes: [FIELD:t_lqg_sample.verify_status, FIELD:t_lqg_sample.verify_by, FIELD:t_lqg_sample.verify_time, FIELD:t_lqg_sample.invalid_reason, FIELD:t_lqg_sample.receive_date, FIELD:t_lqg_sample.internal_no, FIELD:t_lqg_sample.is_fixed, FIELD:t_lqg_sample.process_time, FIELD:t_lqg_sample.has_qc_sheet, FIELD:t_lqg_sample.has_viability_report, FIELD:t_lqg_sample.operator_name, FIELD:t_lqg_sample.operator_id, FIELD:t_lqg_sample.source_unit_id, FIELD:t_lqg_sample.source_unit_name, FIELD:t_lqg_sample.species, FIELD:t_lqg_sample.donor_name, FIELD:t_lqg_sample.gender, FIELD:t_lqg_sample.age, FIELD:t_lqg_sample.hospital_no, FIELD:t_lqg_sample.tissue_type, FIELD:t_lqg_sample.organoid_type, FIELD:t_lqg_sample.passage, FIELD:t_lqg_sample.has_pathology, FIELD:t_lqg_sample.remark]
+        writes: [FIELD:t_lqg_sample.verify_status, FIELD:t_lqg_sample.verify_by, FIELD:t_lqg_sample.verify_time, FIELD:t_lqg_sample.invalid_reason, FIELD:t_lqg_sample.receive_date, FIELD:t_lqg_sample.internal_no, FIELD:t_lqg_sample.is_fixed, FIELD:t_lqg_sample.process_time, FIELD:t_lqg_sample.has_qc_sheet, FIELD:t_lqg_sample.has_viability_report, FIELD:t_lqg_sample.has_pathology, FIELD:t_lqg_sample.operator_name, FIELD:t_lqg_sample.operator_id, FIELD:t_lqg_sample.receive_remark, FIELD:t_lqg_sample.source_unit_id, FIELD:t_lqg_sample.source_unit_name, FIELD:t_lqg_sample.species, FIELD:t_lqg_sample.donor_name, FIELD:t_lqg_sample.gender, FIELD:t_lqg_sample.age, FIELD:t_lqg_sample.hospital_no, FIELD:t_lqg_sample.tissue_type, FIELD:t_lqg_sample.organoid_type, FIELD:t_lqg_sample.passage, FIELD:t_lqg_sample.remark]
         produces: verify_status=valid（带内部编号）或 invalid（带原因）
       - id: FLOW:F-SAMPLE-01.step4
         label: 无效的改后重提
         actor: 外部人员(mp)
-        action: 在「我的 → 历史编辑记录」看到无效及原因（2026-09-17 晚起取代「我的送检」，CR-20260917-05）→ 修改送检段（类器官含代数，CR-20260924-10）→ 重新提交
+        action: 在「我的 → 历史编辑记录」看到无效及原因（2026-09-17 晚起取代「我的送检」，CR-20260917-05）→ 修改送检段（类器官含代数，CR-20260924-10）→ 重新提交，保留已有有无病理与收样备注
         writes: [FIELD:t_lqg_sample.verify_status, FIELD:t_lqg_sample.invalid_reason, FIELD:t_lqg_sample.passage]
         produces: verify_status 回到 pending，无效原因清空
       - id: FLOW:F-SAMPLE-01.step5
@@ -281,16 +282,16 @@ records:
       - id: FLOW:F-SAMPLE-02.step1
         label: 内部录入组织样本
         actor: 内部人员(mp/admin)
-        action: 填样本记录信息表全部 14 列 + 有无病理；内部编号必填且唯一
-        writes: [FIELD:t_lqg_sample.internal_no, FIELD:t_lqg_sample.receive_date, FIELD:t_lqg_sample.is_fixed, FIELD:t_lqg_sample.process_time, FIELD:t_lqg_sample.has_qc_sheet, FIELD:t_lqg_sample.has_viability_report, FIELD:t_lqg_sample.operator_name, FIELD:t_lqg_sample.operator_id]
+        action: 填组织样本送检信息和收样信息。内部编号必填且唯一，有无病理和收样备注在收样段选填
+        writes: [FIELD:t_lqg_sample.internal_no, FIELD:t_lqg_sample.receive_date, FIELD:t_lqg_sample.is_fixed, FIELD:t_lqg_sample.process_time, FIELD:t_lqg_sample.has_qc_sheet, FIELD:t_lqg_sample.has_viability_report, FIELD:t_lqg_sample.has_pathology, FIELD:t_lqg_sample.operator_name, FIELD:t_lqg_sample.operator_id, FIELD:t_lqg_sample.receive_remark]
         produces: 样本 sample_kind=tissue、submit_source=internal、verify_status=valid
       - id: FLOW:F-SAMPLE-02.step2
         label: 内部录入类器官收样
         actor: 内部人员(mp/admin)
         action: >-
-          填类器官收样记录 7 列 + 代数：来源单位、类器官类型、代数（选填，形如 P3，紧跟类器官类型；模板没有这一列，甲方 2026-09-24 第 18 行要加，CR-20260924-10）、
-          收样日期、内部编号、处理时间、细胞活率报告、操作人
-        writes: [FIELD:t_lqg_sample.species, FIELD:t_lqg_sample.organoid_type, FIELD:t_lqg_sample.passage, FIELD:t_lqg_sample.sample_kind]
+          送检信息填来源单位、种属、类器官类型、代数（选填，形如 P3）和备注。
+          收样信息填收样日期、内部编号、处理时间、细胞活率报告、操作人和收样备注（选填）
+        writes: [FIELD:t_lqg_sample.species, FIELD:t_lqg_sample.organoid_type, FIELD:t_lqg_sample.passage, FIELD:t_lqg_sample.sample_kind, FIELD:t_lqg_sample.receive_remark]
         produces: 样本 sample_kind=organoid、submit_source=internal、verify_status=valid
       - id: FLOW:F-SAMPLE-02.step3
         label: 样本表批量筛选查询
@@ -311,8 +312,8 @@ records:
         label: 按模板导出 Excel
         actor: 内部人员(admin)
         action: >-
-          「样本记录信息表」页只导 tissue 类、「类器官收样记录」页只导 organoid 类；表头文字与列序和甲方模板逐字一致，
-          唯一的例外是类器官收样记录在「类器官类型」后插入「代数」一列（模板 7 列 + 代数 = 8 列，甲方 2026-09-24 第 18 行要求插入，CR-20260924-10）；
+          「样本记录信息表」页导 tissue 类共 16 列，「类器官收样记录」页导 organoid 类共 11 列。
+          沿用甲方模板列序，两表均在「来源单位」后加「种属」、在「备注」后加「收样备注」；类器官表在「类器官类型」后加「代数」，在「操作人」后加「备注」。
           范围 = 当前筛选结果；按钮类字段导出为「有 / 无」
         produces: xlsx 文件；供体姓名、住院号为明文
       - id: FLOW:F-SAMPLE-02.step6
@@ -320,14 +321,14 @@ records:
         actor: 内部人员(mp)
         action: >-
           「我的 → 内部管理」点「样本记录信息表」或「类器官收样记录」进表格页：按内部编号 / 来源单位 / 供体姓名（精确）/ 核验状态筛；
-          表格上不新增、不行内编辑。点一行进只读详情，右上角「修改」切到修改模式（CR-20260918-07）；合作单位送来、待核验的那一条直接进核验页（CR-20260924-10，FLOW:F-MP-01.step4）；
+          两张样本表均在「备注」后显示「收样备注」。表格上不新增、不行内编辑。点一行进只读详情，右上角「修改」切到修改模式（CR-20260918-07）；合作单位送来、待核验的那一条直接进核验页（CR-20260924-10，FLOW:F-MP-01.step4）；
           改判仍只在工作台
         produces: 小程序内部表格页；从这里进入修改与核验
       - id: FLOW:F-SAMPLE-02.step7
         label: 小程序里导出四张表
         actor: 内部人员(mp)
         action: >-
-          在「我的 → 内部管理」表格页任一工作表点「导出 Excel」：按当前筛选导出，表头与列序和工作台导出同一个导出视图（照甲方模板）；
+          在「我的 → 内部管理」表格页任一工作表点「导出 Excel」：按当前筛选导出，表头与列序和工作台导出共用视图（样本两表列序见 step5）；
           小程序拿到文件后「打开」（微信查看器右上角可保存 / 转发）或「发送到微信」；外部人员调导出一律 403
         produces: 与工作台导出同格式的 xlsx，落到用户的微信里
       - id: FLOW:F-SAMPLE-02.step8
@@ -512,8 +513,8 @@ records:
     title: 质控文档编辑、预览、完成并同步
     status: active
     body: |
-      方案流程图的后半段：网页编辑质控文档 → [预览无误？] → 结果同步送检方；有误重新编辑。
-      三份文档（样本质控表、类器官质控表、类器官质量评分表）每个样本各一份，只在网页工作台编辑。
+      方案流程图的后半段：编辑质控文档 → [预览无误？] → 结果同步送检方；有误重新编辑。
+      三份文档（样本质控表、类器官质控表、类器官质量评分表）每个样本各一份，内部人员可在网页工作台与小程序质控编辑页（pages/qc/edit）编辑；评分表在第四项「类器官直径」与「合计」之间固定展示评分说明备注（CR-20261228-45）。
       每份独立有「草稿 / 已完成」两态：完成才对外可见；完成后再改内容就回到草稿、对外撤下。
     next_flows:
       - to: FLOW:F-DOC-01

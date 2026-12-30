@@ -1,5 +1,6 @@
 package org.dromara.lqg.sample.guard;
 
+import cn.hutool.core.util.StrUtil;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.lqg.auth.group.guard.UnitGroupRules;
@@ -69,6 +70,8 @@ public final class SubmitSegmentRules {
     public static final int MAX_TYPE = 100;
     /** {@code t_lqg_sample.remark} VARCHAR(500) */
     public static final int MAX_REMARK = 500;
+    /** {@code t_lqg_sample.receive_remark} VARCHAR(500) */
+    public static final int MAX_RECEIVE_REMARK = 500;
     /** {@code t_lqg_sample.operator_name} VARCHAR(50) */
     public static final int MAX_OPERATOR_NAME = 50;
     /** {@code t_lqg_sample.internal_no} VARCHAR(64) */
@@ -146,7 +149,6 @@ public final class SubmitSegmentRules {
             checkEnum(out, "性别", s.getGender(), GENDERS, "male（男）/ female（女）/ unknown（未知）");
             checkLength(out, "年龄", s.getAge(), MAX_AGE);
             checkCipherPlain(out, "住院号", s.getHospitalNo(), MAX_HOSPITAL_NO);
-            checkEnum(out, "有无病理", s.getHasPathology(), FLAGS, "Y（有）或 N（无）");
         }
         checkLength(out, "备注", s.getRemark(), MAX_REMARK);
         return out;
@@ -189,15 +191,29 @@ public final class SubmitSegmentRules {
     /**
      * 收样段的格式违规（不含必填：必填按场景分，见 {@link #receiveRequiredViolations}）。
      */
-    public static List<String> receiveViolations(String internalNo, String isFixed, String hasQcSheet,
-                                                 String hasViabilityReport, String operatorName) {
+    public static List<String> receiveViolations(String kind, String internalNo, String isFixed, String hasQcSheet,
+                                                 String hasViabilityReport, String hasPathology, String operatorName,
+                                                 String receiveRemark) {
         List<String> out = new ArrayList<>();
         checkLength(out, "内部编号", internalNo, MAX_INTERNAL_NO);
         checkEnum(out, "有无固定", isFixed, FLAGS, "Y（有）或 N（无）");
         checkEnum(out, "质控表", hasQcSheet, FLAGS, "Y（有）或 N（无）");
         checkEnum(out, "细胞活率报告", hasViabilityReport, FLAGS, "Y（有）或 N（无）");
+        checkEnum(out, "有无病理", normalizeHasPathology(kind, hasPathology), FLAGS, "Y（有）或 N（无）");
         checkLength(out, "操作人", operatorName, MAX_OPERATOR_NAME);
+        checkLength(out, "收样备注", normalizeReceiveRemark(receiveRemark), MAX_RECEIVE_REMARK);
         return out;
+    }
+
+    /** 有无病理仅用于组织样本。 */
+    public static String normalizeHasPathology(String kind, String value) {
+        return SampleKindRules.KIND_TISSUE.equals(SampleKindRules.normalize(kind))
+            ? StrUtil.trimToNull(value) : null;
+    }
+
+    /** 去首尾空白，空白收样备注落 NULL。 */
+    public static String normalizeReceiveRemark(String value) {
+        return StrUtil.trimToNull(value);
     }
 
     /**

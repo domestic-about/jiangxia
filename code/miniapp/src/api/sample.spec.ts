@@ -1,6 +1,6 @@
 // 来源单位 id 回找（V01）的用例：名字对得上才带 id，改了名字不带旧 id。
 import { describe, expect, it } from 'vitest'
-import { sourceUnitIdFor } from './sample'
+import { emptyForm, externalSamplePayload, receiveRemarkProblem, sourceUnitIdFor, toFormValue } from './sample'
 
 const units = [
   { id: 9000009001, name: 'A 医院' },
@@ -27,5 +27,29 @@ describe('sourceUnitIdFor', () => {
 
   it('候选按顺序取第一个对得上的（详情里的 id 优先于单位列表）', () => {
     expect(sourceUnitIdFor('A 医院', [{ id: 42, name: 'A 医院' }, ...units])).toBe(42)
+  })
+})
+
+describe('组织样本收样字段', () => {
+  it('收样备注回填，兼容未填和缺字段的旧详情', () => {
+    expect(emptyForm().receiveRemark).toBe('')
+    expect(toFormValue({}).receiveRemark).toBe('')
+    expect(toFormValue({ receiveRemark: null }).receiveRemark).toBe('')
+    expect(toFormValue({ receiveRemark: ' 冷链完好 ', hasPathology: 'N' })).toMatchObject({
+      receiveRemark: ' 冷链完好 ',
+      hasPathology: 'N',
+    })
+  })
+
+  it('外部提交体只带送检字段', () => {
+    const form = { ...emptyForm(), hasPathology: 'Y', receiveRemark: '冷链完好' }
+    expect(Object.keys(externalSamplePayload(form, null)).sort()).toEqual([
+      'age', 'donorName', 'gender', 'hospitalNo', 'remark', 'sourceUnitId', 'sourceUnitName', 'species', 'tissueType',
+    ])
+  })
+
+  it('收样备注按去首尾空白后的 Unicode 码点数校验', () => {
+    expect(receiveRemarkProblem(`  ${'🧪'.repeat(500)}\n`)).toBe('')
+    expect(receiveRemarkProblem(`  ${'🧪'.repeat(500)}样\n`)).toBe('收样备注不能超过 500 字')
   })
 })

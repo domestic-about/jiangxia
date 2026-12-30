@@ -88,9 +88,6 @@ public class SampleVo implements Serializable {
     @Schema(description = "代数（类器官收样记录才有，形如 P3；组织样本为空）")
     private String passage;
 
-    @Schema(description = "有无病理 Y / N")
-    private String hasPathology;
-
     @Schema(description = "收样日期")
     @JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDate receiveDate;
@@ -111,11 +108,17 @@ public class SampleVo implements Serializable {
     @Schema(description = "细胞活率报告 Y / N")
     private String hasViabilityReport;
 
+    @Schema(description = "有无病理 Y / N（组织样本收样信息）")
+    private String hasPathology;
+
     @Schema(description = "操作人 user_id（内部人员；空 = 没填或历史手填的姓名没关联账号，CR-20261012-22）")
     private Long operatorId;
 
     @Schema(description = "操作人")
     private String operatorName;
+
+    @Schema(description = "收样备注（仅内部，最多 500 字）", maxLength = 500)
+    private String receiveRemark;
 
     @Schema(description = "备注")
     private String remark;

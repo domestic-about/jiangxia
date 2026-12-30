@@ -1,18 +1,37 @@
 package org.dromara.lqg.sample.mp;
 
+import cn.dev33.satoken.SaManager;
+import cn.dev33.satoken.session.SaSession;
+import cn.dev33.satoken.stp.StpLogic;
+import cn.dev33.satoken.stp.StpUtil;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
+import org.dromara.common.core.domain.model.LoginUser;
+import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.lqg.auth.staff.directory.StaffDirectoryStub;
 import org.dromara.lqg.sample.domain.Sample;
 import org.dromara.lqg.sample.domain.bo.PatchBody;
 import org.dromara.lqg.sample.domain.bo.SampleSubmitBo;
 import org.dromara.lqg.sample.mapper.SampleMapper;
+import org.dromara.lqg.sample.service.SampleFieldCipher;
+import org.dromara.lqg.sample.service.SampleNameResolver;
+import org.dromara.lqg.sample.service.SampleQueryService;
 import org.dromara.lqg.sample.service.SampleService;
+import org.dromara.lqg.sample.service.SampleSubmitNoGenerator;
+import org.dromara.lqg.sample.service.SampleSubmitSegmentWriter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.lang.reflect.Proxy;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -164,6 +183,114 @@ class MpSamplePatchContractTest {
             () -> new SampleService(mapper, null, null, null, StaffDirectoryStub.empty()).update(merged));
         assertEquals(Integer.valueOf(400), e.getCode());
         assertTrue(e.getMessage().contains("有无病理只能是"), e.getMessage());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"tissue", "organoid"})
+    void receiveRemarkUsesInternalCreateUpdateAndPatchPaths(String kind) throws Exception {
+        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), Sample.class);
+        List<Sample> inserts = new ArrayList<>();
+        List<LambdaUpdateWrapper<?>> updates = new ArrayList<>();
+        SampleMapper mapper = (SampleMapper) Proxy.newProxyInstance(getClass().getClassLoader(),
+            new Class<?>[]{SampleMapper.class}, (proxy, method, args) -> switch (method.getName()) {
+                case "selectById" -> inserts.get(0);
+                case "selectCount" -> 0L;
+                case "nextSubmitNoSeq" -> 1L;
+                case "insert" -> {
+                    Sample row = (Sample) args[0];
+                    row.setId(1L);
+                    inserts.add(row);
+                    yield 1;
+                }
+                case "update" -> {
+                    updates.add((LambdaUpdateWrapper<?>) args[1]);
+                    yield 1;
+                }
+                default -> throw new UnsupportedOperationException(method.getName());
+            });
+        SampleFieldCipher cipher = new SampleFieldCipher(null);
+        SampleQueryService query = new SampleQueryService(mapper, cipher, new SampleNameResolver(null), null, null, null);
+        SampleService service = new SampleService(mapper, query, new SampleSubmitNoGenerator(mapper),
+            new SampleSubmitSegmentWriter(cipher, null), StaffDirectoryStub.empty());
+        MpSampleService mp = new MpSampleService(query, service);
+
+        LoginUser login = new LoginUser();
+        login.setUserId(1L);
+        SaSession session = new SaSession("r4-test-sample-session");
+        session.set(LoginHelper.LOGIN_USER_KEY, login);
+        StpLogic previous = StpUtil.getStpLogic();
+        String loginType = "r4-test-sample";
+        StpUtil.setStpLogic(new StpLogic(loginType) {
+            @Override
+            public SaSession getTokenSession() {
+                return session;
+            }
+        });
+        try {
+            SampleSubmitBo bo = new SampleSubmitBo();
+            bo.setSampleKind(kind);
+            bo.setSourceUnitName("A 医院");
+            bo.setSpecies("人");
+            bo.setTissueType("肝组织");
+            bo.setOrganoidType("肝类器官");
+            bo.setReceiveDate(LocalDate.of(2026, 12, 30));
+            bo.setInternalNo("测试编号");
+            bo.setOperatorName("李工");
+            bo.setRemark("送检备注");
+            boolean tissue = "tissue".equals(kind);
+            bo.setHasPathology(tissue ? " Y " : "yes");
+            String edge = "🧪".repeat(500);
+            bo.setReceiveRemark("\u00A0" + edge + "　");
+            bo.setId(mp.create(bo));
+
+            var read = query.toVo(inserts.get(0));
+            assertEquals(edge, read.getReceiveRemark());
+            assertEquals("送检备注", read.getRemark());
+            assertEquals(tissue ? "Y" : null, read.getHasPathology());
+
+            bo.setHasPathology(" N ");
+            bo.setReceiveRemark("  更新后收样备注  ");
+            service.update(bo);
+            assertEquals("更新后收样备注", setValue(updates.get(updates.size() - 1), "receive_remark"));
+            assertEquals(tissue ? "N" : null, setValue(updates.get(updates.size() - 1), "has_pathology"));
+
+            mp.update(parse("{\"id\":1,\"remark\":\"仅更新送检备注\"}"));
+            assertEquals(edge, setValue(updates.get(updates.size() - 1), "receive_remark"));
+            mp.update(parse("{\"id\":1,\"receiveRemark\":\" 小程序收样备注 \"}"));
+            assertEquals("小程序收样备注", setValue(updates.get(updates.size() - 1), "receive_remark"));
+            for (String clear : List.of("null", "\"\"")) {
+                mp.update(parse("{\"id\":1,\"receiveRemark\":" + clear + "}"));
+                assertNull(setValue(updates.get(updates.size() - 1), "receive_remark"));
+            }
+
+            int saved = updates.size();
+            String tooLong = edge + "🧪";
+            bo.setReceiveRemark(tooLong);
+            assertEquals(400, assertThrows(ServiceException.class, () -> service.create(bo)).getCode());
+            assertEquals(400, assertThrows(ServiceException.class, () -> service.update(bo)).getCode());
+            var oversizedPatch = parse("{\"id\":1,\"receiveRemark\":\"" + tooLong + "\"}");
+            assertEquals(400, assertThrows(ServiceException.class, () -> mp.update(oversizedPatch)).getCode());
+
+            if (!tissue) {
+                var pathologyPatch = parse("{\"id\":1,\"hasPathology\":\"Y\"}");
+                assertEquals(400, assertThrows(ServiceException.class, () -> mp.update(pathologyPatch)).getCode());
+            }
+            assertEquals(1, inserts.size());
+            assertEquals(saved, updates.size());
+        } finally {
+            StpUtil.setStpLogic(previous);
+            SaManager.removeStpLogic(loginType);
+        }
+    }
+
+    private static Object setValue(LambdaUpdateWrapper<?> patch, String column) {
+        for (String assignment : patch.getSqlSet().split(",")) {
+            if (assignment.startsWith(column + "=")) {
+                String key = assignment.substring(assignment.lastIndexOf('.') + 1, assignment.length() - 1);
+                return patch.getParamNameValuePairs().get(key);
+            }
+        }
+        throw new AssertionError("UPDATE 缺少字段 " + column);
     }
 
     // ── 代数（CR-20260924-10） ────────────────────────────────────────────────

@@ -36,6 +36,7 @@ export interface LedgerRow {
   hasViabilityReport?: string | null
   operatorName?: string | null
   remark?: string | null
+  receiveRemark?: string | null
   /** 追加列的预留位（SAMPLE-HINT-001 接） */
   stainHint?: string | null
   [key: string]: unknown

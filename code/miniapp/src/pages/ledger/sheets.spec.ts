@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest'
 import type { LedgerRow } from '@/api/ledger'
 import { ENTRY_KEYS, ENTRY_SHORT, ENTRY_TITLE } from '@/pages/index/entries'
 import { VERIFY_TABS, VERIFY_TAB_TITLE } from '@/pages/verify/tabs'
+import { ledgerColumns } from './columns'
 import { sheetOf, sheetsFor, stainHintText, toTableRows } from './sheets'
 
 const row = (hint: Record<string, unknown> | null): LedgerRow => ({
@@ -67,10 +68,14 @@ describe('toTableRows 的最后一列', () => {
 
   it('不覆盖行上原有的列（cells 长度 = 该表的列数）', () => {
     const table = toTableRows([{ id: '9000001002', sampleKind: 'tissue', hint: { blockCount: 0, sectioned: false, stains: [] } }])
-    // tissue = 冻结 1 列（内部编号）+ 其余 15 列（13 个模板列 + 插入的「种属」+ 追加的「切片染色」）
-    expect(table[0].cells).toHaveLength(15)
+    expect(table[0].cells).toHaveLength(ledgerColumns('tissue')!.columns.length)
     expect(table[0].cells[table[0].cells.length - 1]).toBe('—')
     expect(table[0].frozen).toBe('—')
+  })
+
+  it.each(['tissue', 'organoid'])('%s：备注与收样备注各自显示在切片染色之前', (sampleKind) => {
+    const [tableRow] = toTableRows([{ id: '1', sampleKind, remark: '送检信息', receiveRemark: '冷链完好' }])
+    expect(tableRow.cells.slice(-3)).toEqual(['送检信息', '冷链完好', '—'])
   })
 })
 

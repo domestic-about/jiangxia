@@ -425,7 +425,6 @@ public class SampleQueryService {
         vo.setTissueType(sample.getTissueType());
         vo.setOrganoidType(sample.getOrganoidType());
         vo.setPassage(sample.getPassage());
-        vo.setHasPathology(sample.getHasPathology());
         vo.setReceiveDate(sample.getReceiveDate());
         vo.setInternalNo(sample.getInternalNo());
         vo.setIsFixed(sample.getIsFixed());
@@ -434,6 +433,8 @@ public class SampleQueryService {
         vo.setHasViabilityReport(sample.getHasViabilityReport());
         vo.setOperatorId(sample.getOperatorId());
         vo.setOperatorName(sample.getOperatorName());
+        vo.setHasPathology(sample.getHasPathology());
+        vo.setReceiveRemark(sample.getReceiveRemark());
         vo.setRemark(sample.getRemark());
         vo.setCreateTime(sample.getCreateTime());
         vo.setUpdateTime(sample.getUpdateTime());

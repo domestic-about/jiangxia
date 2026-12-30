@@ -24,6 +24,7 @@
 // ★「种属」（`species`）同理：甲方 2026-10-09 要求（CR-20261009-18），紧跟「来源单位」，内外部都填、必填；
 //   常用值从字典来（人 / 鼠兔 / 移植猪 / 鸡），列表里没有的可以手填（SpeciesSheet）。
 import type { ResolvedIdentity } from '@/types/identity'
+import { RECEIVE_REMARK_MAX } from '@/api/sample'
 import { normalizeIdentity } from '@/types/identity'
 
 /** 三种入口模式；除此之外（含缺失 / 空串 / 不认识）一律按只读处理 */
@@ -33,8 +34,7 @@ export type OrganoidMode = 'new' | 'edit' | 'view'
 export const EXTERNAL_FIELDS = ['sourceUnitName', 'species', 'organoidType', 'passage', 'remark'] as const
 
 /**
- * 内部九项（fixture 的 `internalFields`，顺序即显示顺序 = 模板 B 的列序，「来源单位」后插入「种属」
- * （CR-20261009-18）、「类器官类型」后插入「代数」）
+ * 内部字段（fixture 的 `internalFields`）：模板 B 的列序包含后续新增的种属、代数、备注和收样备注。
  */
 export const INTERNAL_FIELDS = [
   'sourceUnitName',
@@ -47,17 +47,19 @@ export const INTERNAL_FIELDS = [
   'hasViabilityReport',
   'operatorName',
   'remark',
+  'receiveRemark',
 ] as const
 
 export type OrganoidFieldKey = (typeof INTERNAL_FIELDS)[number] | (typeof EXTERNAL_FIELDS)[number]
 
-/** 收样段字段（**只有内部**看得到）：内部九项里除去「来源单位 / 种属 / 类器官类型 / 代数」之外的五项 */
+/** 收样段字段，供内部表单分组使用。 */
 export const RECEIVE_FIELDS = [
   'receiveDate',
   'internalNo',
   'processTime',
   'hasViabilityReport',
   'operatorName',
+  'receiveRemark',
 ] as const
 
 /** 布局结果：渲染哪些字段（顺序即显示顺序）、能不能改 */
@@ -141,6 +143,7 @@ const LABELS: Record<OrganoidFieldKey, string> = {
   hasViabilityReport: '细胞活率报告',
   operatorName: '操作人',
   remark: '备注',
+  receiveRemark: '收样备注',
 }
 
 /** 控件类型（落地规范 §5.4 / §5.5：日期与选择走底部弹框，按钮组不换成下拉或开关） */
@@ -151,6 +154,7 @@ const CONTROLS: Partial<Record<OrganoidFieldKey, OrganoidControl>> = {
   processTime: 'datetime',
   hasViabilityReport: 'seg',
   remark: 'textarea',
+  receiveRemark: 'textarea',
 }
 
 /** 字段中文标签 */
@@ -168,6 +172,7 @@ const MAXLENGTH: Partial<Record<OrganoidFieldKey, number>> = {
   internalNo: 64,
   operatorName: 50,
   remark: 500,
+  receiveRemark: RECEIVE_REMARK_MAX,
 }
 
 export function fieldMaxlength(key: OrganoidFieldKey): number | undefined {

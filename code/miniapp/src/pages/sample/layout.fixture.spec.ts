@@ -4,7 +4,7 @@
 // receiveFields），本文件不写任何期望值 —— fixture 谁改谁生效，spec 藏不住「偷偷放宽」的改动。
 //
 // 三组断言：
-//   1. fixture 的结构守卫（13 例、收样段 7 个字段、内部只读 5 例、view 两例且都不可改、
+//   1. fixture 的结构守卫（13 例、收样段 9 个字段、内部只读 5 例、view 两例且都不可改、
 //      至少一例 mode 不在 new/edit/view 里）——与 accept 里那段 node 断言同源；
 //   2. 每个 case：`formLayout(identity, verifyStatus, mine, mode)` 的 fields / editable / showOcr
 //      与 fixture 的 expect 逐字相等；
@@ -13,7 +13,7 @@
 import { describe, expect, it } from 'vitest'
 import fixture from '@doc/verify/fixtures/sample-form-cases.json'
 import type { FormFieldKey } from './layout'
-import { RECEIVE_FIELDS, SEND_FIELDS, formLayout, normalizeMode, resolveEditable } from './layout'
+import { RECEIVE_FIELDS, SEND_FIELDS, fieldMaxlength, fieldSpecs, formLayout, normalizeMode, resolveEditable } from './layout'
 
 interface FormCase {
   case: string
@@ -34,9 +34,9 @@ const receiveFields = fixture.receiveFields as string[]
 
 describe('formLayout（fixture 驱动）', () => {
   describe('fixture 自身结构（与 accept 的 node 断言同源）', () => {
-    it('13 个用例、收样段 7 个字段', () => {
+    it('13 个用例、收样段 9 个字段', () => {
       expect(cases.length).toBe(13)
-      expect(receiveFields.length).toBe(7)
+      expect(receiveFields.length).toBe(9)
     })
 
     it('内部只读 5 例；view 两例且都不可改；至少一例 mode 不认识', () => {
@@ -64,6 +64,13 @@ describe('formLayout（fixture 驱动）', () => {
   })
 
   describe('口径守卫（跨用例的硬约束）', () => {
+    it('内部收样字段使用有无按钮组和多行收样备注', () => {
+      const specs = fieldSpecs(formLayout('internal', null, true, 'new'), true)
+      expect(specs).toContainEqual({ key: 'hasPathology', label: '有无病理', control: 'seg', editable: true })
+      expect(specs.at(-1)).toEqual({ key: 'receiveRemark', label: '收样备注', control: 'textarea', editable: true })
+      expect(fieldMaxlength('receiveRemark')).toBe(500)
+    })
+
     it('外部任何一例都不渲染收样段字段（不是置灰，是不渲染）', () => {
       const known = new Set<string>([...SEND_FIELDS, ...RECEIVE_FIELDS])
       cases

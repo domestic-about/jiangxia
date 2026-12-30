@@ -60,6 +60,7 @@ const COLUMNS: Record<SheetKey, LedgerColumns> = {
       { key: 'hasViabilityReport', label: '细胞活率报告' },
       { key: 'operatorName', label: '操作人' },
       { key: 'remark', label: '备注' },
+      { key: 'receiveRemark', label: '收样备注' },
       // 追加列（模板里没有）：内容由 SAMPLE-HINT-001 接，本张留空
       { key: 'stainHint', label: '切片染色' },
     ],
@@ -79,6 +80,7 @@ const COLUMNS: Record<SheetKey, LedgerColumns> = {
       { key: 'hasViabilityReport', label: '细胞活率报告' },
       { key: 'operatorName', label: '操作人' },
       { key: 'remark', label: '备注' },
+      { key: 'receiveRemark', label: '收样备注' },
       { key: 'stainHint', label: '切片染色' },
     ],
   },

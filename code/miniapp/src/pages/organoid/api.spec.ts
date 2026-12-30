@@ -16,7 +16,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { emptyOrganoidForm, externalOrganoidPayload, internalOrganoidPatch, internalOrganoidPayload } from './api'
+import { emptyOrganoidForm, externalOrganoidPayload, internalOrganoidPatch, internalOrganoidPayload, toOrganoidFormValue } from './api'
 import { PASSAGE_HINT, normalizePassage, passageProblem } from './layout'
 
 function filled() {
@@ -39,10 +39,9 @@ describe('类器官内部提交体', () => {
   it('新增（POST）带 sampleKind=organoid —— 类目由入口定下', () => {
     const body = internalOrganoidPayload(filled())
     expect(body.sampleKind).toBe('organoid')
-    // 别的字段一个都不能少（合并进 patch 之后是 12 个键：原来 9 个 + 代数 + 种属 + 操作人账号 id）
     expect(Object.keys(body).sort()).toEqual([
       'hasViabilityReport', 'internalNo', 'operatorId', 'operatorName', 'organoidType', 'passage',
-      'processTime', 'receiveDate', 'remark', 'sampleKind', 'sourceUnitId', 'sourceUnitName', 'species',
+      'processTime', 'receiveDate', 'receiveRemark', 'remark', 'sampleKind', 'sourceUnitId', 'sourceUnitName', 'species',
     ])
   })
 
@@ -51,7 +50,7 @@ describe('类器官内部提交体', () => {
     expect(body).not.toHaveProperty('sampleKind')
     expect(Object.keys(body).sort()).toEqual([
       'hasViabilityReport', 'internalNo', 'operatorId', 'operatorName', 'organoidType', 'passage',
-      'processTime', 'receiveDate', 'remark', 'sourceUnitId', 'sourceUnitName', 'species',
+      'processTime', 'receiveDate', 'receiveRemark', 'remark', 'sourceUnitId', 'sourceUnitName', 'species',
     ])
     // 数值 / 空值口径不变：选了单位 id 就带 id，处理时间 T → 空格
     expect(body.sourceUnitId).toBe(9000009002)
@@ -63,6 +62,16 @@ describe('类器官内部提交体', () => {
     picked.operatorId = '1970000000000000001'
     expect(internalOrganoidPatch(picked)).toMatchObject({ operatorId: '1970000000000000001', operatorName: '李工' })
     expect(internalOrganoidPatch(filled())).toMatchObject({ operatorId: null, operatorName: '李工' })
+  })
+
+  it('回填收样备注，内部新增和修改去首尾空白，空备注提交 null', () => {
+    const form = toOrganoidFormValue({ receiveRemark: '  冻存前复核  ' })
+    expect(form.receiveRemark).toBe('  冻存前复核  ')
+    expect(internalOrganoidPayload(form)).toHaveProperty('receiveRemark', '冻存前复核')
+    expect(internalOrganoidPatch(form)).toHaveProperty('receiveRemark', '冻存前复核')
+    expect(internalOrganoidPatch({ ...form, receiveRemark: ' \n ' })).toHaveProperty('receiveRemark', null)
+    expect(toOrganoidFormValue({}).receiveRemark).toBe('')
+    expect(externalOrganoidPayload(form)).not.toHaveProperty('receiveRemark')
   })
 
   it('修改模式的调用点用的是 patch（不是 payload）', () => {

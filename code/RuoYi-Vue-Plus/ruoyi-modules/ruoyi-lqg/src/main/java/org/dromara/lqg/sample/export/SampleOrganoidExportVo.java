@@ -12,13 +12,13 @@ import java.io.Serializable;
  * 「类器官收样记录」导出视图（{@code POST /lqg/sample/export/organoid}，FLOW:F-SAMPLE-02.step5）。
  *
  * <p>★★ <b>与 {@link SampleTissueExportVo} 是同一张 {@code t_lqg_sample} 的两个视图</b>
- * （ADR-0010：一张表承载两种收样记录）：组织样本导 14 列，类器官导 8 列，<b>列集不同</b>
+ * （ADR-0010：一张表承载两种收样记录）：组织样本导 16 列，类器官导 11 列，<b>列集不同</b>
  * （类器官没有供体段、没有固定 / 质控表）。拿 tissue 的 VO 导 organoid
  * → 表头与 {@code _input/templates/类器官收样记录模板.xlsx} 逐字不等红；反过来也一样。
  *
- * <p>★ <b>10 列 = 原模板7列 + 种属 + 代数 + 操作人后的备注</b>：
+ * <p>★ <b>11 列 = 原模板 7 列 + 种属 + 代数 + 备注 + 收样备注</b>：
  * <pre>
- * 来源单位 / 类器官类型 / 代数 / 收样日期 / 内部编号 / 处理时间 / 细胞活率报告 / 操作人
+ * 来源单位 / 种属 / 类器官类型 / 代数 / 收样日期 / 内部编号 / 处理时间 / 细胞活率报告 / 操作人 / 备注 / 收样备注
  * </pre>
  * 「代数」<b>不是模板里的列</b>：甲方 2026-09-24 测试问题记录表第 18 行自己要加的（CR-20260924-10），
  * 模板原件没改。所以「模板列」那 7 列仍然逐字照原件，插入列另记在
@@ -33,7 +33,7 @@ import java.io.Serializable;
  */
 @Data
 @ExcelIgnoreUnannotated
-@Schema(description = "类器官收样记录导出视图（10列，原模板加种属、代数、备注）")
+@Schema(description = "类器官收样记录导出视图（11 列，原模板加种属、代数、备注与收样备注）")
 public class SampleOrganoidExportVo implements Serializable {
 
     @Serial
@@ -78,5 +78,8 @@ public class SampleOrganoidExportVo implements Serializable {
 
     @ExcelProperty(value = "备注", index = 9)
     private String remark;
+
+    @ExcelProperty(value = "收样备注", index = 10)
+    private String receiveRemark;
 
 }

@@ -509,6 +509,7 @@ onLoad((query) => {
               @update:model-value="(v: string) => setLevel(row.key, v)"
             />
           </view>
+          <text class="qce__score-note">注：类器官质量评分≤50表示类器官质量偏差，药敏实验失败风险较大；50~75表示类器官质量中等；≥75表示类器官质量良好。</text>
           <view class="qce__total">
             <text class="qce__total-l">合计</text>
             <text class="qce__total-v">{{ scoreTotal === null ? '—' : scoreTotal }}</text>
@@ -748,6 +749,16 @@ onLoad((query) => {
   font-size: var(--lqg-fs-title);
   font-weight: var(--lqg-fw-semibold);
   color: var(--lqg-primary);
+}
+
+.qce__score-note {
+  display: block;
+  padding: var(--lqg-sp-3) var(--lqg-sp-4);
+  font-size: var(--lqg-fs-xs);
+  line-height: 1.6;
+  color: var(--lqg-ink-2);
+  background: var(--lqg-bg);
+  border-radius: var(--lqg-radius-ctl);
 }
 
 .qce__total {

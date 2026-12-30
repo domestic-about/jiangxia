@@ -9,8 +9,7 @@
 //   1. 逐表：`ledgerColumns(sheet).frozen.label` === fixture 的 `frozen`，
 //      `columns.map(label)` 深相等 fixture 的 `expect`（= 模板去掉冻结列 + 插入列 + 追加列）；
 //   2. 结构守卫：fixture 的 `expect` 必须等于 `template 去掉 frozen、插入 inserted、再拼 extra`
-//      （与 accept 那条 jq 同源；防止有人只改 expect 不改 template）；插入列必须写明来源、
-//      锚点列必须是模板列、插入列不许与模板列重名（「代数」只能以插入列的身份出现，不许混进 template）；
+//      （与 accept 那条 jq 同源）；插入列必须写明来源，锚点是模板列或此前插入的列，列名不得重复；
 //   3. 交叉守卫：冻结列不得在其余列里再出现一次（否则「内部编号」出现两遍）。
 import { describe, expect, it } from 'vitest'
 import fixture from '@doc/verify/fixtures/ledger-columns-cases.json'
@@ -60,21 +59,31 @@ describe('ledgerColumns（fixture 驱动）', () => {
     })
   })
 
-  it('插入列：写明来源、锚点是模板列（且不是冻结列）、不与模板列重名', () => {
+  it('插入列：写明来源，锚点在插入时已存在，且列名唯一', () => {
     Object.entries(sheets).forEach(([key, s]) => {
+      const available = s.template.filter(label => label !== s.frozen)
       for (const col of s.inserted ?? []) {
         expect(col.source, `${key}.${col.label} 缺来源`).toBeTruthy()
-        expect(s.template, `${key}.${col.label} 的锚点`).toContain(col.after)
-        expect(col.after, `${key}.${col.label} 不能插在冻结列后面`).not.toBe(s.frozen)
-        expect(s.template, `${key}.${col.label} 与模板列重名`).not.toContain(col.label)
+        expect(available, `${key}.${col.label} 的锚点`).toContain(col.after)
+        expect([...available, s.frozen], `${key}.${col.label} 列名重复`).not.toContain(col.label)
+        available.push(col.label)
       }
     })
     // 插入列：类器官收样记录「类器官类型」后的「代数」（甲方 2026-09-24 第 18 行）；
     // 三张表的「种属」（甲方 2026-10-09，CR-20261009-18；冻存那张是追加列）
-    expect(sheets.organoid.inserted?.map(c => [c.label, c.after])).toEqual([['种属', '来源单位'], ['代数', '类器官类型'], ['备注', '操作人']])
-    expect(sheets.tissue.inserted?.map(c => [c.label, c.after])).toEqual([['种属', '来源单位']])
+    expect(sheets.organoid.inserted?.map(c => [c.label, c.after])).toEqual([
+      ['种属', '来源单位'], ['代数', '类器官类型'], ['备注', '操作人'], ['收样备注', '备注'],
+    ])
+    expect(sheets.tissue.inserted?.map(c => [c.label, c.after])).toEqual([['种属', '来源单位'], ['收样备注', '备注']])
     expect(sheets.embed.inserted?.map(c => [c.label, c.after])).toEqual([['种属', '样本编号'], ['收样类别', '类器官来源类型']])
     expect(sheets.cryo.extra).toContain('种属')
+  })
+
+  it.each(['tissue', 'organoid'])('%s：收样备注列读取 receiveRemark', (key) => {
+    const columns = ledgerColumns(key)!.columns
+    const remarkIndex = columns.findIndex(column => column.key === 'remark')
+    expect(remarkIndex).toBeGreaterThanOrEqual(0)
+    expect(columns[remarkIndex + 1]).toEqual({ key: 'receiveRemark', label: '收样备注' })
   })
 
   SHEET_KEYS.forEach((key) => {

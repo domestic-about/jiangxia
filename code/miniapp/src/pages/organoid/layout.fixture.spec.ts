@@ -5,10 +5,8 @@
 // fixture 谁改谁生效，spec 藏不住「偷偷放宽」的改动。
 //
 // 五组断言：
-//   1. 结构守卫：9 例、外部 4 项、内部 8 项（各含 1 个插入字段「代数」）、`editable=false` 恰 5 例
-//      （accept 里那段 node 断言原是 3 / 7，CR-20260924-10 之后同步改成 4 / 8）；
-//   5. 插入字段守卫：fixture 的 `inserted`（甲方后加、模板里没有的字段）在内外部字段表里都紧跟它的 `after`，
-//      去掉插入字段后内部仍是模板 B 的 7 列、外部仍是 CR-20260917-05 定的三项 —— 插入不许顺手改动别的字段；
+//   1. 结构守卫：9 例、外部 5 项、内部 11 项、`editable=false` 恰 5 例；
+//   5. 插入字段守卫：fixture 的 `inserted` 记录了内外部共用的种属和代数，两项都紧跟 `after`；
 //   2. 每个 case：`organoidLayout(identity, verifyStatus, mine, mode)` 的 fields / editable
 //      与 fixture 的 expect 逐字相等；
 //   3. 词表守卫：所有 case 渲染出来的字段都必须是 externalFields ∪ internalFields 里的；
@@ -17,7 +15,7 @@
 import { describe, expect, it } from 'vitest'
 import fixture from '@doc/verify/fixtures/organoid-form-cases.json'
 import type { OrganoidFieldKey } from './layout'
-import { RECEIVE_FIELDS, organoidLayout } from './layout'
+import { EXTERNAL_FIELDS, INTERNAL_FIELDS, RECEIVE_FIELDS, fieldMaxlength, fieldSpecs, organoidLayout } from './layout'
 
 interface OrganoidCase {
   case: string
@@ -44,14 +42,16 @@ const internalFields = fixture.internalFields as string[]
 const inserted = fixture.inserted as InsertedField[]
 
 describe('organoidLayout（fixture 驱动）', () => {
-  it('fixture 结构：9 例 / 外部 5 项 / 内部 10 项 / 不可改恰 5 例', () => {
+  it('fixture 结构：9 例 / 外部 5 项 / 内部 11 项 / 不可改恰 5 例', () => {
     expect(cases.length).toBe(9)
     expect(externalFields.length).toBe(5)
-    expect(internalFields.length).toBe(10)
+    expect(internalFields.length).toBe(11)
     expect(cases.filter(c => !c.expect.editable).length).toBe(5)
   })
 
-  it('插入字段（种属、代数）在内外部都紧跟 after；去掉插入字段后仍是原来的三项 / 模板 B 七列', () => {
+  it('内外部字段顺序与 fixture 一致，种属和代数都紧跟 after', () => {
+    expect(EXTERNAL_FIELDS).toEqual(externalFields)
+    expect(INTERNAL_FIELDS).toEqual(internalFields)
     expect(inserted.map(i => [i.field, i.label, i.after])).toEqual([
       ['species', '种属', 'sourceUnitName'],
       ['passage', '代数', 'organoidType'],
@@ -62,11 +62,13 @@ describe('organoidLayout（fixture 驱动）', () => {
         expect(list.indexOf(i.field), i.field).toBe(list.indexOf(i.after) + 1)
       }
     })
-    const insertedKeys = inserted.map(i => i.field)
-    expect(externalFields.filter(k => !insertedKeys.includes(k))).toEqual(['sourceUnitName', 'organoidType', 'remark'])
-    expect(internalFields.filter(k => !insertedKeys.includes(k))).toEqual([
-      'sourceUnitName', 'organoidType', 'receiveDate', 'internalNo', 'processTime', 'hasViabilityReport', 'operatorName', 'remark',
-    ])
+  })
+
+  it('内部收样段以多行收样备注结尾', () => {
+    const receiveSpecs = fieldSpecs(organoidLayout('internal', null, true, 'new'), true)
+      .filter(spec => RECEIVE_FIELDS.some(key => key === spec.key))
+    expect(receiveSpecs.at(-1)).toEqual({ key: 'receiveRemark', label: '收样备注', control: 'textarea', editable: true })
+    expect(fieldMaxlength('receiveRemark')).toBe(500)
   })
 
   cases.forEach((c) => {

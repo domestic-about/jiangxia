@@ -83,6 +83,19 @@ describe('两张样本表的列（fixture 驱动）', () => {
       // 类别由页面钉死：表里不再有「类别」一列
       expect(labels).not.toContain(zh.col.sampleKind);
     });
+
+    it(`${kind}：「收样备注」紧跟「备注」，悬停显示全文`, () => {
+      const columns = sampleColumns(kind);
+      const remarkIndex = columns.findIndex((column) => column.key === 'remark');
+      expect(remarkIndex).toBeGreaterThanOrEqual(0);
+      expect(columns[remarkIndex + 1]).toMatchObject({
+        key: 'receiveRemark',
+        labelKey: 'lqg.sample.col.receiveRemark',
+        cell: 'text',
+        minWidth: 120,
+        tooltip: true
+      });
+    });
   });
 
   it('代数只出现在类器官收样记录，且紧跟「类器官类型」（甲方 2026-09-24 第 18 行）', () => {

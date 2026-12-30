@@ -1,5 +1,5 @@
 {
-  "_doc": "SAMPLE-MP-002 的验收用例。被测函数：organoidLayout(identity, verifyStatus, mine, mode) → { fields, editable }。类器官收样记录：内部八项（模板 B 的 7 列 + inserted 的「代数」）；外部四项（来源单位、类器官类型、备注，Kevin 2026-09-17 晚定外部可填，CR-20260917-05；+ inserted 的「代数」），外部永远不渲染收样段。inserted = 模板原件里没有、甲方后来要求加的字段，插在 after 字段后面（内外部都插），写明 source。mode：new = 首页点表进来；edit = 历史编辑记录点一条进来；view = 内部管理表格页点一行进来（只读；只读页右上角「修改」会切到 mode=edit 重算，CR-20260918-07）。身份缺失、不认识：什么都不渲染。",
+  "_doc": "SAMPLE-MP-002 的验收用例。被测函数：organoidLayout(identity, verifyStatus, mine, mode) → { fields, editable }。类器官收样记录：内部八项（模板 B 的 7 列 + inserted 的「代数」）；外部四项（来源单位、类器官类型、备注，Kevin 2026-09-17 晚定外部可填，CR-20260917-05；+ inserted 的「代数」），外部永远不渲染收样段。inserted = 模板原件里没有、甲方后来要求加的字段，插在 after 字段后面（内外部都插），写明 source。mode：new = 首页点表进来；edit = 历史编辑记录点一条进来；view = 内部管理表格页点一行进来（只读；只读页右上角「修改」会切到 mode=edit 重算，CR-20260918-07）。身份缺失、不认识：什么都不渲染。 CR-20261230-46：内部增加收样备注；备注归送检信息，收样备注归收样信息。",
   "externalFields": [
     "sourceUnitName",
     "species",
@@ -17,7 +17,8 @@
     "processTime",
     "hasViabilityReport",
     "operatorName",
-    "remark"
+    "remark",
+    "receiveRemark"
   ],
   "inserted": [
     {
@@ -119,7 +120,8 @@
           "processTime",
           "hasViabilityReport",
           "operatorName",
-          "remark"
+          "remark",
+          "receiveRemark"
         ],
         "editable": true
       }
@@ -141,7 +143,8 @@
           "processTime",
           "hasViabilityReport",
           "operatorName",
-          "remark"
+          "remark",
+          "receiveRemark"
         ],
         "editable": true
       }
@@ -163,7 +166,8 @@
           "processTime",
           "hasViabilityReport",
           "operatorName",
-          "remark"
+          "remark",
+          "receiveRemark"
         ],
         "editable": false
       }
@@ -185,7 +189,8 @@
           "processTime",
           "hasViabilityReport",
           "operatorName",
-          "remark"
+          "remark",
+          "receiveRemark"
         ],
         "editable": false
       }

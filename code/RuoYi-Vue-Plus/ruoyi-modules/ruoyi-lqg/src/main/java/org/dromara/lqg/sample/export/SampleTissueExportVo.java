@@ -18,10 +18,10 @@ import java.io.Serializable;
  * {@code _input/templates/样本记录信息表模板.xlsx} 第 1 行逐字不等 → 红。
  * 甲方拿导出去对他们的旧台账，列名与列序变了就对不上。
  *
- * <p>★ <b>14 列表头逐字、按序照模板原件</b>（{@code @ExcelProperty(index = …)} 的顺序 = 模板列序）：
+ * <p>★ <b>16 列 = 原模板 14 列 + 种属 + 收样备注</b>：
  * <pre>
- * 来源单位 / 供体姓名 / 性别 / 年龄 / 住院号 / 组织类型 / 收样日期 / 内部编号 /
- * 有无固定 / 处理时间 / 质控表 / 细胞活率报告 / 操作人 / 备注
+ * 来源单位 / 种属 / 供体姓名 / 性别 / 年龄 / 住院号 / 组织类型 / 收样日期 / 内部编号 /
+ * 有无固定 / 处理时间 / 质控表 / 细胞活率报告 / 操作人 / 备注 / 收样备注
  * </pre>
  * ★ <b>「有无病理」不进这张表</b>（模板里没有这一列）—— 它只住在 {@code t_lqg_sample.has_pathology}
  * 与工作台总表上。
@@ -42,7 +42,7 @@ import java.io.Serializable;
  */
 @Data
 @ExcelIgnoreUnannotated
-@Schema(description = "样本记录信息表导出视图（14 列，与甲方模板逐字同序）")
+@Schema(description = "样本记录信息表导出视图（16 列，模板加种属与收样备注）")
 public class SampleTissueExportVo implements Serializable {
 
     @Serial
@@ -104,5 +104,8 @@ public class SampleTissueExportVo implements Serializable {
 
     @ExcelProperty(value = "备注", index = 14)
     private String remark;
+
+    @ExcelProperty(value = "收样备注", index = 15)
+    private String receiveRemark;
 
 }

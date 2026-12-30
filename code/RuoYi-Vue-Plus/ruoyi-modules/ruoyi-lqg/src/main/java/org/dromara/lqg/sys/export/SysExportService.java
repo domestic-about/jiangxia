@@ -21,8 +21,8 @@ import java.util.Set;
  * 小程序表格页「导出 Excel」的编排（FLOW:F-SAMPLE-02.step7 / REQ-SYS-017）。
  *
  * <pre>
- * GET /mp/int/export/tissue      → SampleExportService#exportTissue   （14 列）
- * GET /mp/int/export/organoid    → SampleExportService#exportOrganoid （模板 7 列 + 插入列）
+ * GET /mp/int/export/tissue      → SampleExportService#exportTissue   （16 列）
+ * GET /mp/int/export/organoid    → SampleExportService#exportOrganoid （11 列）
  * GET /mp/int/export/embed       → EmbedExportService#export          （16 列）
  * GET /mp/int/export/cryo        → CryoExportService#export           （9 + 2 列）
  * </pre>

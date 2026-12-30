@@ -28,6 +28,7 @@ export default {
     points: '{n} pts',
     total: 'Total',
     totalPending: 'Total appears only after all four items are chosen',
+    note: 'Note: Organoid quality score ≤50 indicates poor organoid quality with high risk of drug sensitivity assay failure; 50~75 indicates moderate organoid quality; ≥75 indicates good organoid quality.',
     immediateHint:
       'The scores and total on this page are instant feedback; saving submits only the four grades, and the stored scores are filled in by the backend from the dictionary.',
     persisted: 'Stored (filled in by backend): {items}, total {total}',

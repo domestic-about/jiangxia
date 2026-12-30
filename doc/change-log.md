@@ -24,6 +24,33 @@
 
 ## CR 列表
 
+## CR-20261230-46: 样本收样段调整并新增收样备注
+
+- **来源**：甲方 2026-12-29 反馈，按 Kevin 的 R4 目标卡和 R4-T1 任务书执行。
+- **变更前**：组织样本的有无病理归送检信息，工作台样本表单的操作人归送检信息，两类样本共用一个送检备注字段 `remark`。
+- **变更后**：操作人和组织样本的有无病理归内部收样信息。组织样本和类器官均可填写独立的收样备注 `receiveRemark`（`t_lqg_sample.receive_remark VARCHAR(500)`），去首尾空白后最多 500 个 Unicode 码点，空白存 `null`。判有效时在顶层提交收样字段，省略或传 `null` 保留原值，空白清空。判无效时保存送检段与结论，保留原收样信息。外部样本接口开放送检字段，重提保留已有病理值及收样备注。两端列表和 Excel 均在「备注」后追加「收样备注」，Excel 组织样本共 16 列、类器官共 11 列。
+- **影响下游**：Flyway、样本内外部接口、核验与双端导出、内部表单与台账、共享验证夹具、字段与流程蓝图、接口契约。
+- **影响 ticket**：
+  - [AUTH-EXT-001]  ← FLOW:F-EXT-01.step3, FLOW:F-SAMPLE-01.step1, FLOW:F-SAMPLE-01.step4
+  - [AUTH-EXT-002]  ← FLOW:F-EXT-01.step3, UI:mp.sample.detail.ext
+  - [AUTH-EXT-003]  ← FLOW:F-EXT-01.step3
+  - [EMBED-WEB-001]  ← FLOW:F-SAMPLE-02.step5
+  - [SAMPLE-EXPORT-001]  ← FLOW:F-SAMPLE-02.step5, UI:admin.sample.list, UI:admin.sample.organoid
+  - [SAMPLE-HINT-001]  ← UI:admin.sample.list.hint
+  - [SAMPLE-MODEL-001]  ← FLOW:F-SAMPLE-02.step1, FLOW:F-SAMPLE-02.step2
+  - [SAMPLE-MP-001]  ← FLOW:F-SAMPLE-01.step1, FLOW:F-SAMPLE-01.step4, FLOW:F-SAMPLE-02.step1, UI:mp.sample.detail.ext, UI:mp.sample.form
+  - [SAMPLE-MP-002]  ← FLOW:F-SAMPLE-02.step2, FLOW:F-SAMPLE-02.step6, UI:mp.organoid.form, UI:mp.sample.list, UI:mp.verify.sample
+  - [SAMPLE-VERIFY-001]  ← FLOW:F-SAMPLE-01.step3, FLOW:F-SAMPLE-01.step4
+  - [SAMPLE-WEB-001]  ← FIELD:t_lqg_sample.has_pathology, UI:admin.sample.edit, UI:admin.sample.list, UI:admin.sample.organoid
+  - [SYS-EXPORT-001]  ← FLOW:F-SAMPLE-02.step7
+  - [SYS-MANUAL-001]  ← FLOW:F-SAMPLE-01.step1, FLOW:F-SAMPLE-01.step3, FLOW:F-SAMPLE-02.step7
+
+## CR-20261228-45: 类器官质量评分表添加评分说明备注
+
+- **来源**：甲方微信反馈及工作台标注截图，要求在工作台和小程序的类器官质量评分表中（第四项「类器官直径」与「合计」之间）展示评分说明备注。
+- **变更前**：工作台与小程序的评分表编辑页仅展示四项分档、分值与合计，该固定说明仅印在导出的 Word/PDF 模板页脚。
+- **变更后**：工作台 `ScoreTab.vue` 与小程序 `pages/qc/edit.vue` 在第四项「类器官直径」下方、「合计」上方固定展示备注：`注：类器官质量评分≤50表示类器官质量偏差，药敏实验失败风险较大；50~75表示类器官质量中等；≥75表示类器官质量良好。`（仅静态说明，不新增自动质量等级判定）。
+
 ## CR-20261224-44: 石蜡块编号改为选填
 
 - **来源**：飞书测试表 revision 458「小程序」第 42 行及 D42 截图。

@@ -5,6 +5,7 @@ import {
   createIntSample,
   fetchExtSampleDetail,
   fetchIntSampleDetail,
+  receiveRemarkProblem,
   sourceUnitIdFor,
   updateIntSample,
 } from '@/api/sample'
@@ -16,6 +17,7 @@ import LoadingState from '@/components/lqg/LoadingState.vue'
 import NoteBar from '@/components/lqg/NoteBar.vue'
 import SegButtons from '@/components/lqg/SegButtons.vue'
 import StatusChip from '@/components/lqg/StatusChip.vue'
+import ReceiveRemarkField from '@/pages/sample/components/ReceiveRemarkField.vue'
 import { finishTo, goPage } from '@/router/config'
 import { useUserStore } from '@/store/user'
 import { unitDisplay } from '@/utils/ext-profile'
@@ -361,6 +363,11 @@ async function submit() {
       uni.showToast({ title: '内部编号必填', icon: 'none' })
       return
     }
+    const receiveRemarkError = receiveRemarkProblem(form.value.receiveRemark)
+    if (receiveRemarkError) {
+      uni.showToast({ title: receiveRemarkError, icon: 'none' })
+      return
+    }
   }
   const values = { ...form.value, sourceUnitId: currentUnitId() }
   saving.value = true
@@ -459,27 +466,35 @@ async function submit() {
       <template v-if="showReceive">
         <view class="lqg-gl">收样信息</view>
         <view class="org__group">
-          <FieldRow
-            v-for="spec in receiveSpecs"
-            :key="spec.key"
-            :label="spec.label"
-            :control="spec.control"
-            :readonly="!spec.editable"
-            :required="spec.key === 'receiveDate' || spec.key === 'internalNo'" marker-side="after"
-            :mono="spec.key === 'internalNo'"
-            :maxlength="fieldMaxlength(spec.key)"
-            :model-value="fieldValue(spec.key)"
-            @update:model-value="(v: string) => setField(spec.key, v)"
-            @pick="onPick(spec)"
-          >
-            <SegButtons
-              v-if="spec.control === 'seg'"
-              :options="hasOptions"
-              :model-value="fieldValue(spec.key)"
-              :disabled="!spec.editable"
-              @update:model-value="(v: string) => setField(spec.key, v)"
+          <template v-for="spec in receiveSpecs" :key="spec.key">
+            <ReceiveRemarkField
+              v-if="spec.key === 'receiveRemark'"
+              :label="spec.label"
+              :readonly="!spec.editable"
+              :model-value="form.receiveRemark"
+              @update:model-value="(v: string) => setField('receiveRemark', v)"
             />
-          </FieldRow>
+            <FieldRow
+              v-else
+              :label="spec.label"
+              :control="spec.control"
+              :readonly="!spec.editable"
+              :required="spec.key === 'receiveDate' || spec.key === 'internalNo'" marker-side="after"
+              :mono="spec.key === 'internalNo'"
+              :maxlength="fieldMaxlength(spec.key)"
+              :model-value="fieldValue(spec.key)"
+              @update:model-value="(v: string) => setField(spec.key, v)"
+              @pick="onPick(spec)"
+            >
+              <SegButtons
+                v-if="spec.control === 'seg'"
+                :options="hasOptions"
+                :model-value="fieldValue(spec.key)"
+                :disabled="!spec.editable"
+                @update:model-value="(v: string) => setField(spec.key, v)"
+              />
+            </FieldRow>
+          </template>
         </view>
       </template>
 

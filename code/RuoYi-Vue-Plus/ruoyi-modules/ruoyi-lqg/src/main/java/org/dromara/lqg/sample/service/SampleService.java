@@ -151,6 +151,8 @@ public class SampleService {
                 .set(Sample::getProcessTime, bo.getProcessTime())
                 .set(Sample::getHasQcSheet, trimToNull(bo.getHasQcSheet()))
                 .set(Sample::getHasViabilityReport, trimToNull(bo.getHasViabilityReport()))
+                .set(Sample::getHasPathology, SubmitSegmentRules.normalizeHasPathology(kind, bo.getHasPathology()))
+                .set(Sample::getReceiveRemark, SubmitSegmentRules.normalizeReceiveRemark(bo.getReceiveRemark()))
                 .set(Sample::getOperatorId, operator.id())
                 .set(Sample::getOperatorName, operator.name());
             // 送检段：与核验抽屉、外部重提同一组列（SampleSubmitSegmentWriter）
@@ -199,8 +201,9 @@ public class SampleService {
         List<String> violations = new ArrayList<>(
             SubmitSegmentRules.submitViolations(kind, segmentOf(bo), Writer.INTERNAL));
         violations.addAll(SubmitSegmentRules.receiveRequiredViolations(bo.getInternalNo(), bo.getReceiveDate()));
-        violations.addAll(SubmitSegmentRules.receiveViolations(bo.getInternalNo(), bo.getIsFixed(),
-            bo.getHasQcSheet(), bo.getHasViabilityReport(), bo.getOperatorName()));
+        violations.addAll(SubmitSegmentRules.receiveViolations(kind, bo.getInternalNo(), bo.getIsFixed(),
+            bo.getHasQcSheet(), bo.getHasViabilityReport(), bo.getHasPathology(), bo.getOperatorName(),
+            bo.getReceiveRemark()));
         SubmitSegmentRules.throwIfAny(violations);
     }
 
@@ -233,6 +236,8 @@ public class SampleService {
         entity.setProcessTime(bo.getProcessTime());
         entity.setHasQcSheet(trimToNull(bo.getHasQcSheet()));
         entity.setHasViabilityReport(trimToNull(bo.getHasViabilityReport()));
+        entity.setHasPathology(SubmitSegmentRules.normalizeHasPathology(kind, bo.getHasPathology()));
+        entity.setReceiveRemark(SubmitSegmentRules.normalizeReceiveRemark(bo.getReceiveRemark()));
         // 操作人：没填默认当前登录人；填了的按内部人员名单落（账号 id + 姓名快照）
         StaffRef operator = bo.getOperatorId() == null && StringUtils.isBlank(bo.getOperatorName())
             ? staffDirectory.currentUser()
@@ -256,7 +261,6 @@ public class SampleService {
         seg.setTissueType(bo.getTissueType());
         seg.setOrganoidType(bo.getOrganoidType());
         seg.setPassage(bo.getPassage());
-        seg.setHasPathology(bo.getHasPathology());
         seg.setRemark(bo.getRemark());
         return seg;
     }

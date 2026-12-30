@@ -21,6 +21,7 @@
 // （CR-20260918-07，不限本人），待核验与无效只读——核验与改判在网页工作台。
 
 import type { ResolvedIdentity } from '@/types/identity'
+import { RECEIVE_REMARK_MAX } from '@/api/sample'
 import { normalizeIdentity } from '@/types/identity'
 
 /** 三种入口模式；除此之外（含缺失 / 空串 / 不认识）一律按只读处理 */
@@ -36,7 +37,6 @@ export const SEND_FIELDS = [
   'age',
   'hospitalNo',
   'tissueType',
-  'hasPathology',
   'remark',
 ] as const
 
@@ -48,7 +48,9 @@ export const RECEIVE_FIELDS = [
   'processTime',
   'hasQcSheet',
   'hasViabilityReport',
+  'hasPathology',
   'operatorName',
+  'receiveRemark',
 ] as const
 
 export type FormFieldKey = (typeof SEND_FIELDS)[number] | (typeof RECEIVE_FIELDS)[number]
@@ -152,7 +154,6 @@ const LABELS: Record<FormFieldKey, string> = {
   age: '年龄',
   hospitalNo: '住院号',
   tissueType: '组织类型',
-  hasPathology: '有无病理',
   remark: '备注',
   receiveDate: '收样日期',
   internalNo: '内部编号',
@@ -160,7 +161,9 @@ const LABELS: Record<FormFieldKey, string> = {
   processTime: '处理时间',
   hasQcSheet: '质控表',
   hasViabilityReport: '细胞活率报告',
+  hasPathology: '有无病理',
   operatorName: '操作人',
+  receiveRemark: '收样备注',
 }
 
 /**
@@ -181,6 +184,7 @@ const CONTROLS: Partial<Record<FormFieldKey, FieldControl>> = {
   receiveDate: 'date',
   processTime: 'datetime',
   remark: 'textarea',
+  receiveRemark: 'textarea',
 }
 
 /** 字段中文标签（详情页与只读表单共用） */
@@ -201,6 +205,7 @@ const MAXLENGTH: Partial<Record<FormFieldKey, number>> = {
   remark: 500,
   internalNo: 64,
   operatorName: 50,
+  receiveRemark: RECEIVE_REMARK_MAX,
 }
 
 export function fieldMaxlength(key: FormFieldKey): number | undefined {

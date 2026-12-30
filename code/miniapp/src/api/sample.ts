@@ -51,6 +51,7 @@ export interface SampleRow {
   /** 可写性（内部详情 / 外部详情） */
   editable?: boolean | null
   invalidReason?: string | null
+  receiveRemark?: string | null
 }
 
 /**
@@ -66,7 +67,6 @@ export interface SampleDetail extends SampleRow {
   gender?: string | null
   age?: string | null
   hospitalNo?: string | null
-  hasPathology?: string | null
   remark?: string | null
   // 收样段（**只有内部详情会给**；外部详情的 VO 里根本没有这些键，CR-20260918-07）
   receiveDate?: string | null
@@ -74,6 +74,7 @@ export interface SampleDetail extends SampleRow {
   processTime?: string | null
   hasQcSheet?: string | null
   hasViabilityReport?: string | null
+  hasPathology?: string | null
   operatorName?: string | null
   /** 操作人账号 id（内部详情才有；CR-20261012-22） */
   operatorId?: string | number | null
@@ -82,6 +83,13 @@ export interface SampleDetail extends SampleRow {
   /** 第③段：质控文档（AUTH-EXT-003） */
   docs?: unknown[]
 }
+
+/** 外部详情接口返回的字段。 */
+export type ExtSampleDetail = Pick<SampleDetail,
+  'id' | 'submitNo' | 'sampleKind' | 'internalNo' | 'sourceUnitName' | 'species' | 'donorName'
+  | 'gender' | 'age' | 'hospitalNo' | 'tissueType' | 'organoidType' | 'passage' | 'remark'
+  | 'verifyStatus' | 'invalidReason' | 'submitterName' | 'mine' | 'editable' | 'createTime' | 'embeds' | 'docs'
+>
 
 /**
  * 外部样本详情第②段的石蜡包埋卡片（`ExtEmbedVo`，AUTH-EXT-002）。
@@ -148,7 +156,6 @@ export interface SampleFormValue {
   age: string
   hospitalNo: string
   tissueType: string
-  hasPathology: string
   remark: string
   receiveDate: string
   internalNo: string
@@ -156,7 +163,9 @@ export interface SampleFormValue {
   processTime: string
   hasQcSheet: string
   hasViabilityReport: string
+  hasPathology: string
   operatorName: string
+  receiveRemark: string
   /** 操作人账号 id（从内部人员名单里选，CR-20261012-22；'' = 没填，或历史手填的姓名没关联账号） */
   operatorId: string
 }
@@ -171,7 +180,6 @@ export function emptyForm(): SampleFormValue {
     age: '',
     hospitalNo: '',
     tissueType: '',
-    hasPathology: '',
     remark: '',
     receiveDate: '',
     internalNo: '',
@@ -179,7 +187,9 @@ export function emptyForm(): SampleFormValue {
     processTime: '',
     hasQcSheet: '',
     hasViabilityReport: '',
+    hasPathology: '',
     operatorName: '',
+    receiveRemark: '',
     operatorId: '',
   }
 }
@@ -198,7 +208,6 @@ export function toFormValue(detail: Partial<SampleDetail> | null | undefined): S
     age: str(detail.age),
     hospitalNo: str(detail.hospitalNo),
     tissueType: str(detail.tissueType),
-    hasPathology: str(detail.hasPathology),
     remark: str(detail.remark),
     receiveDate: str(detail.receiveDate),
     internalNo: str(detail.internalNo),
@@ -206,8 +215,33 @@ export function toFormValue(detail: Partial<SampleDetail> | null | undefined): S
     processTime: str(detail.processTime),
     hasQcSheet: str(detail.hasQcSheet),
     hasViabilityReport: str(detail.hasViabilityReport),
+    hasPathology: str(detail.hasPathology),
     operatorName: str(detail.operatorName),
+    receiveRemark: str(detail.receiveRemark),
     operatorId: str(detail.operatorId),
+  }
+}
+
+export const RECEIVE_REMARK_MAX = 500
+
+export function receiveRemarkProblem(value: string): string {
+  return Array.from(value.trim()).length > RECEIVE_REMARK_MAX
+    ? `收样备注不能超过 ${RECEIVE_REMARK_MAX} 字`
+    : ''
+}
+
+/** 组织样本的送检字段，内外部提交共用。 */
+export function externalSamplePayload(form: SampleFormValue, sourceUnitId: string | number | null): Record<string, unknown> {
+  return {
+    sourceUnitId,
+    sourceUnitName: form.sourceUnitName.trim(),
+    species: form.species.trim(),
+    donorName: form.donorName,
+    gender: form.gender,
+    age: form.age,
+    hospitalNo: form.hospitalNo,
+    tissueType: form.tissueType,
+    remark: form.remark,
   }
 }
 
@@ -342,7 +376,7 @@ export function fetchExtSampleList(params: {
 }
 
 export function fetchExtSampleDetail(id: string | number) {
-  return http.get<SampleDetail>(`/mp/ext/sample/${id}`)
+  return http.get<ExtSampleDetail>(`/mp/ext/sample/${id}`)
 }
 
 export function createExtSample(payload: Record<string, unknown>) {

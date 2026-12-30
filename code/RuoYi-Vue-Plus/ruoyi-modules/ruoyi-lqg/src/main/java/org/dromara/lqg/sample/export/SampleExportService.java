@@ -36,8 +36,8 @@ import java.util.Map;
  * 且 {@code sample_kind} = 本端点那一类。<b>待核验 / 无效的样本也导</b>
  * （内部编号、有无固定等还没填的格子留空）—— ticket §2。
  *
- * <p>★ <b>两张表是同一张 {@code t_lqg_sample} 的两个视图</b>（ADR-0010）：tissue 14 列、
- * organoid 10 列（原模板7列 + 种属 + 代数 + 备注，CR-20261117-33），列集不同（见两个导出 VO）。
+ * <p>★ <b>两张表是同一张 {@code t_lqg_sample} 的两个视图</b>（ADR-0010）：tissue 16 列、
+ * organoid 11 列（原模板 7 列 + 种属 + 代数 + 备注 + 收样备注），列集不同（见两个导出 VO）。
  *
  * <p>★ <b>格式钉死</b>（accept 1 逐格断的）：
  * <ul>
@@ -117,13 +117,14 @@ public class SampleExportService {
     public static final Map<String, String> ORGANOID_INSERTED_AFTER = insertedAfter(
         "种属", "来源单位",
         "代数", "类器官类型",
-        "备注", "操作人");
+        "备注", "操作人",
+        "收样备注", "备注");
 
     /**
-     * 「样本记录信息表」的<b>插入列</b>（CR-20261009-18）：「种属」紧跟「来源单位」。
+     * 「样本记录信息表」的<b>插入列</b>：「种属」紧跟「来源单位」，「收样备注」紧跟「备注」。
      * 规则同 {@link #ORGANOID_INSERTED_AFTER}：模板列一个字不动，甲方后来要加的列单独记一条插入规则。
      */
-    public static final Map<String, String> TISSUE_INSERTED_AFTER = insertedAfter("种属", "来源单位");
+    public static final Map<String, String> TISSUE_INSERTED_AFTER = insertedAfter("种属", "来源单位", "收样备注", "备注");
 
     private final SampleQueryService sampleQueryService;
 
@@ -176,6 +177,7 @@ public class SampleExportService {
             vo.setHasViabilityReport(flagText(row.getHasViabilityReport()));
             vo.setOperatorName(row.getOperatorName());
             vo.setRemark(row.getRemark());
+            vo.setReceiveRemark(row.getReceiveRemark());
             out.add(vo);
         }
         return out;
@@ -199,6 +201,7 @@ public class SampleExportService {
             vo.setHasViabilityReport(flagText(row.getHasViabilityReport()));
             vo.setOperatorName(row.getOperatorName());
             vo.setRemark(row.getRemark());
+            vo.setReceiveRemark(row.getReceiveRemark());
             out.add(vo);
         }
         return out;
@@ -209,7 +212,7 @@ public class SampleExportService {
      * {@code /export/organoid} 恒导 organoid 类 —— 调用方传的 {@code sampleKind} 一律覆盖。
      *
      * <p>否则「两列视图同一张表」这件事就守不住：{@code /export/organoid?sampleKind=tissue}
-     * 会用 8 列的表头导组织样本。<b>也保证不带参数时行数 = 该类的未删总数</b>
+     * 会用类器官表头导组织样本。<b>也保证不带参数时行数 = 该类的未删总数</b>
      * （accept 1：tissue 全量 8 行 = {@code del_flag='0' AND sample_kind='tissue'}）。
      */
     private static SampleQueryBo forceKind(SampleQueryBo query, String kind) {
@@ -288,7 +291,7 @@ public class SampleExportService {
     }
 
     /**
-     * 「样本记录信息表」的列名清单（{@code 14} 列，与模板逐字同序）—— 给验收脚本 / 单测对表头用。
+     * 「样本记录信息表」的列名清单（16 列）—— 给验收脚本 / 单测对表头用。
      */
     public static Map<String, Integer> tissueHeaderIndex() {
         Map<String, Integer> out = new LinkedHashMap<>();
@@ -307,11 +310,12 @@ public class SampleExportService {
         out.put("细胞活率报告", 12);
         out.put("操作人", 13);
         out.put("备注", 14);
+        out.put("收样备注", 15);
         return out;
     }
 
     /**
-     * 「类器官收样记录」的列名清单（{@code 10} 列 = 原模板7列，加种属、代数、操作人后的备注）。
+     * 「类器官收样记录」的列名清单（11 列）。
      */
     public static Map<String, Integer> organoidHeaderIndex() {
         Map<String, Integer> out = new LinkedHashMap<>();
@@ -325,6 +329,7 @@ public class SampleExportService {
         out.put("细胞活率报告", 7);
         out.put("操作人", 8);
         out.put("备注", 9);
+        out.put("收样备注", 10);
         return out;
     }
 

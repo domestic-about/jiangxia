@@ -135,11 +135,6 @@ public class Sample extends BaseEntity {
     private String passage;
 
     /**
-     * 有无病理 Y / N
-     */
-    private String hasPathology;
-
-    /**
      * 收样日期
      */
     private LocalDate receiveDate;
@@ -170,6 +165,11 @@ public class Sample extends BaseEntity {
     private String hasViabilityReport;
 
     /**
+     * 有无病理 Y / N（组织样本收样信息）
+     */
+    private String hasPathology;
+
+    /**
      * 操作人 user_id（内部人员，CR-20261012-22；空 = 没填，或历史手填的姓名对不上账号）
      */
     private Long operatorId;
@@ -178,6 +178,11 @@ public class Sample extends BaseEntity {
      * 操作人姓名（选人时的快照；历史数据是手填文字）
      */
     private String operatorName;
+
+    /**
+     * 收样备注（组织样本与类器官共用，仅内部，最多 500 字）
+     */
+    private String receiveRemark;
 
     /**
      * 备注
